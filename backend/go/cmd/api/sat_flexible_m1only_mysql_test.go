@@ -480,8 +480,10 @@ func TestSATFlexibleCreateIdempotencyMySQL(t *testing.T) {
 	} else if appErr, ok := apperrors.As(err); !ok || appErr.Code != apperrors.CodeConflict {
 		t.Fatalf("diverged retry must be a 409, got %v", err)
 	}
+	// The harness already owns one exam for this actor; count the exam this
+	// test creates (its slug is fixed) instead of the actor's whole library.
 	var count int
-	if err := h.db.QueryRow("SELECT COUNT(*) FROM exam_entities WHERE owner_id = ?", h.actor).Scan(&count); err != nil || count != 1 {
+	if err := h.db.QueryRow("SELECT COUNT(*) FROM exam_entities WHERE owner_id = ? AND slug = ?", h.actor, identical().Slug).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("idempotent retries must leave one exam row: %d (%v)", count, err)
 	}
 	t.Cleanup(func() {
@@ -544,6 +546,10 @@ func TestSATFlexibleSubmitRetrySingleTerminalMySQL(t *testing.T) {
 	) VALUES (?, ?, 'sat', 'flex-org', 'Flexible retry', 'Flexible retry', 'Flexible retry',
 		?, 'retry', 'Codex', ?, ?, 120, 'proctor_start', 'live', ?, 'classroom', 'staff_selects')`,
 		scheduleID, h.examID, published.ID, now.Add(-2*time.Hour), now.Add(2*time.Hour), h.actor)
+	// Reconcile exits early when the schedule has no runtime row; seed the
+	// live runtime the room would have created.
+	exec(`INSERT INTO exam_session_runtimes (id, schedule_id, exam_id, provider_key, status, plan_snapshot)
+		SELECT ?, id, exam_id, 'sat', 'live', '[]' FROM exam_schedules WHERE id = ?`, uuid.NewString(), scheduleID)
 	attemptID := uuid.NewString()
 	exec(`INSERT INTO student_attempts (
 		id, schedule_id, student_key, organization_id, exam_id,
@@ -735,7 +741,9 @@ func TestSATFlexibleThresholdUnreachableRefusesPublishMySQL(t *testing.T) {
 // FR-3: flexible versions refuse practice scheduling with or without plan rows;
 // the error names the Classroom remedy and no schedule row is mutated.
 func TestSATFlexiblePracticeScheduleRefusedMySQL(t *testing.T) {
-	h := newSATFlexibleM1OnlyHarness(t)
+	// A plan-bearing version refuses practice for the plan; the flexible-count
+	// refusal this test names needs a flexible version without a plan.
+	h := newSatRoomsHarness(newConcurrencyHarness(t, satFlexibleFullConfig()))
 	ctx := context.Background()
 	shell, err := h.authors.Shell(ctx, h.examID)
 	if err != nil {
