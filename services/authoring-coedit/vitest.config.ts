@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // The CI runtime (Node 20) has no global WebSocket; the provider needs one.
+    setupFiles: ["./src/__tests__/setup.ts"],
     testTimeout: 30_000,
     hookTimeout: 30_000,
   },
