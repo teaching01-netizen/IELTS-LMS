@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"example.com/ielts-proctoring/internal/assessscore"
 	"example.com/ielts-proctoring/internal/auth"
 	"example.com/ielts-proctoring/internal/results"
 )
@@ -144,6 +145,23 @@ func TestSATStrictSPRMathRoutingMySQL(t *testing.T) {
 					}
 					continue
 				}
+				answerJSON, err := json.Marshal(answer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !assessscore.SATResponseUsable("student_produced_response", string(answerJSON)) {
+					// Malformed or over-budget input stays on the paper but is not a
+					// usable answer: the review claims no verdict rather than
+					// asserting the candidate entered a wrong answer
+					// (results/service.go null-verdict rule).
+					if question.IsCorrect != nil {
+						t.Fatalf("review claimed a verdict for unusable input Q%d: %+v", question.DisplayOrder, question)
+					}
+					if question.Response != answer {
+						t.Fatalf("review dropped the raw input Q%d: %+v", question.DisplayOrder, question)
+					}
+					continue
+				}
 				want := !tc.legacyPolicy && (answer == ".6667" || answer == "4/6" || answer == "0.667")
 				if question.IsCorrect == nil || *question.IsCorrect != want {
 					t.Fatalf("review Q%d mismatch: %+v", question.DisplayOrder, question)
@@ -167,6 +185,16 @@ func TestSATStrictSPRMathRoutingMySQL(t *testing.T) {
 					want := "0"
 					if answer == nil || answer == "" {
 						want = "No answer"
+					} else {
+						answerJSON, err := json.Marshal(answer)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if !assessscore.SATResponseUsable("student_produced_response", string(answerJSON)) {
+							// Present but unusable: the export cannot decide safely, so the
+							// cell stays blank (sat_rawdata_export.go satRawdataAnswerCell).
+							want = ""
+						}
 					}
 					if answer == ".6667" || answer == "4/6" || answer == "0.667" {
 						want = "1"
