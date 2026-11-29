@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, UploadCloud, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, LoaderCircle, UploadCloud, X } from "lucide-react";
 import { SatButton } from "../../../products/sat/ui/SatPage";
 import { wordCountLabel as words } from "@shared/sat/wordVault";
 import { wordVaultApi, type WordVaultPreview, type WordVaultVersion } from "../api/wordVaultApi";
@@ -41,6 +41,7 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"check" | "save" | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [needsCheck, setNeedsCheck] = useState(false);
@@ -82,6 +83,7 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
 
   async function download() {
     setDownloading(true);
+    setDownloaded(false);
     setDownloadError("");
     try {
       const blob = await wordVaultApi.template(examId);
@@ -93,6 +95,7 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      setDownloaded(true);
     } catch {
       setDownloadError("Couldn’t download the template. Try again.");
     } finally {
@@ -108,8 +111,12 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
     try {
       operation.current ??= crypto.randomUUID();
       const receipt = await wordVaultApi.commit(examId, file, preview, operation.current);
-      if (version) onSaved(receipt.count, version, receipt.draftUpdated);
-      else onSaved(receipt.count);
+      if (version) {
+        if (receipt.draftUpdated !== undefined) onSaved(receipt.count, version, receipt.draftUpdated);
+        else onSaved(receipt.count, version);
+      } else {
+        onSaved(receipt.count);
+      }
     } catch (cause) {
       if (hasBackendStatusCode(cause, 409)) {
         setNeedsCheck(true);
@@ -180,7 +187,15 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
         <button
           data-dialog-initial-focus={!publishedVersions.length || undefined} type="button" aria-disabled={busy !== null}
           aria-describedby="word-vault-file-hint"
-          className={`flex w-full flex-col items-center gap-3 rounded-2xl border border-dashed px-5 py-6 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-au-accent aria-disabled:opacity-60 ${dragging ? "border-au-accent bg-au-accent-tint" : "border-au-separator bg-au-fill hover:border-au-accent/40 hover:bg-au-accent-tint/50"}`}
+          className={`flex w-full flex-col items-center gap-3 rounded-2xl border border-dashed px-5 py-6 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-au-accent aria-disabled:opacity-60 ${
+            dragging
+              ? "border-au-accent bg-au-accent-tint"
+              : file && valid && !needsCheck
+                ? "border-emerald-600/35 bg-au-success-tint/35 hover:border-emerald-600/50"
+                : file && (error || (preview && preview.issues.length > 0))
+                  ? "border-amber-500/45 bg-au-warning-tint/35 hover:border-amber-500/60"
+                  : "border-au-separator bg-au-fill hover:border-au-accent/40 hover:bg-au-accent-tint/50"
+          }`}
           onClick={() => { if (!active.current) input.current?.click(); }}
           onDragOver={(event) => { event.preventDefault(); if (!active.current) setDragging(true); }}
           onDragLeave={() => setDragging(false)}
@@ -191,13 +206,32 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
             if (dropped) void inspect(dropped);
           }}
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-au-surface text-au-accent shadow-sm ring-1 ring-au-separator" aria-hidden="true">
-            <UploadCloud size={20} />
+          <span
+            className={`flex h-11 w-11 items-center justify-center rounded-full ${
+              busy !== null
+                ? "bg-au-accent-tint text-au-accent ring-1 ring-au-accent/25"
+                : file && valid && !needsCheck
+                  ? "bg-au-success-tint text-au-success-text ring-1 ring-emerald-600/20"
+                  : file && (error || (preview && preview.issues.length > 0))
+                    ? "bg-au-warning-tint text-au-warning-text ring-1 ring-amber-500/25"
+                    : "bg-au-surface text-au-accent shadow-sm ring-1 ring-au-separator"
+            }`}
+            aria-hidden="true"
+          >
+            {busy !== null ? (
+              <LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />
+            ) : file && valid && !needsCheck ? (
+              <CheckCircle2 size={20} />
+            ) : file && (error || (preview && preview.issues.length > 0)) ? (
+              <AlertCircle size={20} />
+            ) : (
+              <UploadCloud size={20} />
+            )}
           </span>
-          <span className="inline-flex min-h-10 items-center rounded-full bg-au-accent px-4 text-sm font-semibold text-white">
+          <span className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}>
             {file ? "Upload another workbook" : "Upload workbook"}
           </span>
-          <span id="word-vault-file-hint" className="max-w-full break-words text-xs leading-5 text-slate-600">
+          <span id="word-vault-file-hint" className={`max-w-full break-words text-xs leading-5 ${file && valid && !needsCheck ? "font-medium text-au-success-text" : "text-slate-600"}`}>
             {file ? file.name : ".xlsx up to 2 MB · drag and drop works too"}
           </span>
         </button>
@@ -214,12 +248,20 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-au-fill px-4 py-3">
             <p className="text-xs leading-5 text-slate-600">New here? The template includes the full guide and a copyable AI prompt.</p>
             <SatButton variant="secondary" disabled={downloading} onClick={() => void download()}>
-              <Download size={16} aria-hidden="true" /> {downloading ? "Downloading…" : "Download vocabulary template"}
+              {downloading ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}{" "}
+              {downloading ? "Downloading…" : "Download vocabulary template"}
             </SatButton>
+            {downloaded ? (
+              <p className="flex w-full items-center gap-1.5 text-xs font-medium text-au-success-text">
+                <CheckCircle2 size={13} aria-hidden="true" />
+                Template downloaded — fill in your vocabulary rows and upload above.
+              </p>
+            ) : null}
             {downloadError ? <p className="w-full text-sm text-au-danger-text" role="alert">{downloadError}</p> : null}
           </div>
         ) : null}
-        <p role="status" className={busy ? "text-sm text-muted-foreground" : "sr-only"}>
+        <p role="status" className={busy ? "flex items-center gap-2 rounded-2xl bg-au-accent-tint px-3.5 py-2.5 text-xs font-medium text-slate-800" : "sr-only"}>
+          {busy ? <LoaderCircle size={14} className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none" aria-hidden="true" /> : null}
           {busy === "check" ? "Checking vocabulary…" : busy === "save" ? "Saving vocabulary…" : ""}
         </p>
         {error ? <p ref={errorElement} tabIndex={-1} role="alert" className="rounded-2xl bg-au-danger-tint p-3 text-sm leading-5 text-au-danger-text">{error}</p> : null}
@@ -250,7 +292,16 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
               </>
             ) : (
               <>
-                {!valid ? <p className="mt-1 text-sm text-slate-600">Add at least one vocabulary entry and upload again.</p> : null}
+                {!valid ? (
+                  <p className="mt-1 text-sm text-slate-600">Add at least one vocabulary entry and upload again.</p>
+                ) : (
+                  <div className="mt-2.5 flex items-center gap-2 rounded-2xl bg-au-success-tint px-3 py-2 text-xs font-medium text-au-success-text">
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    {count === 0
+                      ? `Ready to clear all vocabulary from ${target}`
+                      : "Vocabulary checked and ready to import"}
+                  </div>
+                )}
                 {preview.impact.length ? (
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {preview.impact.map(({ module, before, after }) => (
@@ -305,8 +356,9 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 type="button"
                 disabled={busy !== null || needsCheck}
                 onClick={() => void commit()}
-                className="min-h-11 rounded-full bg-au-accent px-5 text-sm font-semibold text-white hover:bg-au-accent-hover active:bg-au-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-au-accent px-5 text-sm font-semibold text-white hover:bg-au-accent-hover active:bg-au-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
               >
+                {busy === "save" ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
                 {count === 0 ? version ? "Remove all words" : "Remove all draft words" : replacing ? "Replace Word Vault" : `Import ${words(count)}`}
               </button>
             </div>

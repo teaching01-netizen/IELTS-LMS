@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle } from "lucide-react";
 import { SatButton } from "../../../../products/sat/ui/SatPage";
 import { saveScoreReportExample } from "../../api/scoreReportExampleApi";
 import { releaseSurfaceClass } from "./releaseUi";
@@ -11,14 +11,17 @@ import { releaseSurfaceClass } from "./releaseUi";
  */
 export function ScoreReportExamplePanel({ examId }: { examId: string }) {
   const [busy, setBusy] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function download() {
     if (busy) return;
     setBusy(true);
+    setDownloaded(false);
     setError(null);
     try {
       await saveScoreReportExample(examId);
+      setDownloaded(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn’t prepare the example. Try again.");
     } finally {
@@ -40,12 +43,34 @@ export function ScoreReportExamplePanel({ examId }: { examId: string }) {
           </p>
         </div>
         <SatButton variant="secondary" disabled={busy} onClick={() => void download()}>
-          <Download size={16} aria-hidden="true" />
+          {busy ? (
+            <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          ) : (
+            <Download size={16} aria-hidden="true" />
+          )}
           {busy ? "Preparing example…" : "Download example PDF"}
         </SatButton>
       </div>
-      <p role="status" className="sr-only">
-        {busy ? "Preparing the score report example…" : ""}
+      <p
+        role="status"
+        className={
+          busy
+            ? "sr-only"
+            : downloaded
+              ? "flex items-center gap-1.5 text-sm font-medium text-au-success-text"
+              : "sr-only"
+        }
+      >
+        {busy ? (
+          "Preparing the score report example…"
+        ) : downloaded ? (
+          <>
+            <CheckCircle2 size={15} aria-hidden="true" className="shrink-0" />
+            Example PDF downloaded.
+          </>
+        ) : (
+          ""
+        )}
       </p>
       {error ? (
         <p role="alert" className="text-sm text-au-danger-text">

@@ -85,12 +85,13 @@ function questionCount(shell: AssessmentAuthoringShell): number {
   return shell.sections.reduce((total, section) => total + sectionCount(section), 0);
 }
 
-function importSummary(shell: AssessmentAuthoringShell): WorkbookImportSummary {
+function importSummary(shell: AssessmentAuthoringShell, restored = false): WorkbookImportSummary {
   return {
     total: questionCount(shell),
     sections: shell.sections
       .map((section) => ({ title: section.title, count: sectionCount(section) }))
       .filter((section) => section.count > 0),
+    ...(restored ? { restored: true } : {}),
   };
 }
 
@@ -195,7 +196,7 @@ export function useAuthoringWorkbook(input: AuthoringWorkbookInput): AuthoringWo
       void authoringEffects.questionsReplaced(queryClient, examId, nextShell);
       onQuestionsReplaced(nextShell);
       setUndo(null);
-      setSummary(null);
+      setSummary(importSummary(nextShell, true));
       announce("workbook.undone", { importId: undo.importId });
     } catch (error) {
       setUndo(null);

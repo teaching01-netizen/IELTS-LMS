@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { WorkbookImportUndoBanner } from "../WorkbookImportUndoBanner";
+import { AuthoringFeedbackBanner, WorkbookImportUndoBanner } from "../WorkbookImportUndoBanner";
 
 const summary = {
   total: 147,
@@ -64,5 +64,40 @@ describe("WorkbookImportUndoBanner", () => {
     expect(undo).toBeDisabled();
     fireEvent.click(undo);
     expect(props.onUndo).not.toHaveBeenCalled();
+  });
+
+  it("shows an All ready pill when the imported questions have no issues", () => {
+    renderBanner({ issueCount: 0 });
+    expect(screen.getByText("All ready")).toBeInTheDocument();
+  });
+
+  it("confirms when an Excel import has been undone and previous draft restored", () => {
+    renderBanner({
+      summary: { ...summary, restored: true },
+      canUndo: false,
+    });
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("data-banner-state", "restored");
+    expect(status).toHaveTextContent(
+      "Restored previous draft (147 questions) — Excel import undone — Reading and Writing 81 · Math 66"
+    );
+    expect(screen.queryByText("All ready")).not.toBeInTheDocument();
+  });
+
+  it("renders AuthoringFeedbackBanner with semantic tones and dismissal", () => {
+    const onDismiss = vi.fn();
+    render(
+      <AuthoringFeedbackBanner
+        message="Imported 3 questions into Reading & Writing · Module 1."
+        tone="success"
+        testId="authoring-activity-banner"
+        onDismiss={onDismiss}
+      />
+    );
+    const banner = screen.getByTestId("authoring-activity-banner");
+    expect(banner).toHaveAttribute("data-feedback-tone", "success");
+    expect(banner).toHaveTextContent("Imported 3 questions into Reading & Writing · Module 1.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
   });
 });

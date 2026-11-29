@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, UploadCloud, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, LoaderCircle, UploadCloud, X } from "lucide-react";
 import type {
   AssessmentAuthoringShell,
   QuestionRevision,
@@ -83,6 +83,9 @@ export function SatWorkbookImportSheet({
   const [selectedQuestionIndex, setSelectedQuestionIndex] = useState(0);
   const [previewTab, setPreviewTab] = useState("examples");
   const [exampleId, setExampleId] = useState("text-only");
+  const [templateStatus, setTemplateStatus] = useState<"idle" | "downloading" | "downloaded" | "error">("idle");
+  const [templateError, setTemplateError] = useState<string | null>(null);
+  const templateRequestRef = useRef(0);
   const example = SAT_WORKBOOK_EXAMPLES.find((item) => item.id === exampleId) ?? SAT_WORKBOOK_EXAMPLES[0]!;
   const busy = activity !== "idle";
 
@@ -105,7 +108,12 @@ export function SatWorkbookImportSheet({
     clearInspection();
     setPreviewTab("examples");
     setExampleId("text-only");
-    return () => { inspectionRef.current += 1; };
+    setTemplateStatus("idle");
+    setTemplateError(null);
+    return () => {
+      inspectionRef.current += 1;
+      templateRequestRef.current += 1;
+    };
   }, [open, examId, clearInspection]);
 
   useEffect(() => {
@@ -206,10 +214,13 @@ export function SatWorkbookImportSheet({
   };
 
   const downloadTemplate = async () => {
-    setError(null);
-    setFailedStep(null);
+    if (templateStatus === "downloading") return;
+    const request = ++templateRequestRef.current;
+    setTemplateStatus("downloading");
+    setTemplateError(null);
     try {
       const blob = await assessmentAuthoringApi.getSatWorkbookTemplate(examId);
+      if (request !== templateRequestRef.current) return;
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -218,8 +229,11 @@ export function SatWorkbookImportSheet({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      setTemplateStatus("downloaded");
     } catch (cause) {
-      setError(
+      if (request !== templateRequestRef.current) return;
+      setTemplateStatus("error");
+      setTemplateError(
         cause instanceof Error ? cause.message : "The SAT template could not be downloaded."
       );
     }
@@ -328,6 +342,9 @@ export function SatWorkbookImportSheet({
           <DropTarget
             file={file}
             checking={busy}
+            activity={activity}
+            isReady={Boolean(preview?.valid && stagingComplete && detected.length > 0)}
+            hasIssues={Boolean(error || (preview && !preview.valid))}
             onChoose={() => fileInputRef.current?.click()}
             onDrop={(nextFile) => void inspectFile(nextFile)}
           />
@@ -347,12 +364,18 @@ export function SatWorkbookImportSheet({
 
           <button
             type="button"
+            disabled={templateStatus === "downloading"}
+            aria-label="Download SAT Excel template"
             onClick={() => void downloadTemplate()}
             aria-describedby="sat-workbook-template-hint"
-            className="authoring-interactive mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-slate-700 hover:bg-au-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent"
+            className="authoring-interactive mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-slate-700 hover:bg-au-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent disabled:opacity-60"
           >
-            <Download size={14} aria-hidden="true" />
-            Download SAT Excel template
+            {templateStatus === "downloading" ? (
+              <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <Download size={14} aria-hidden="true" />
+            )}
+            {templateStatus === "downloading" ? "Downloading template…" : "Download SAT Excel template"}
           </button>
           <p
             id="sat-workbook-template-hint"
@@ -361,6 +384,24 @@ export function SatWorkbookImportSheet({
             Includes a copyable AI prompt, authoring guide, and import checklist. Fill in any
             modules you have; leave the rest untouched.
           </p>
+          {templateStatus === "downloaded" ? (
+            <p
+              role="status"
+              className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-au-success-tint px-3 py-1.5 text-xs font-medium text-au-success-text"
+            >
+              <CheckCircle2 size={13} aria-hidden="true" />
+              Template downloaded — fill in any modules you have, then upload above.
+            </p>
+          ) : null}
+          {templateStatus === "error" && templateError ? (
+            <p
+              role="alert"
+              className="mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-au-danger-tint px-3 py-1.5 text-xs font-medium text-au-danger-text"
+            >
+              <AlertCircle size={13} aria-hidden="true" />
+              {templateError}
+            </p>
+          ) : null}
 
           {previewTab === "examples" ? <SatWorkbookExampleGuide example={example} /> : (
             <p className="mt-3 rounded-2xl bg-au-fill p-3 text-xs leading-5 text-slate-600">
@@ -639,9 +680,16 @@ export function SatWorkbookImportSheet({
               disabled={!canCommit}
               aria-describedby="sat-workbook-import-hint"
               onClick={() => void commit()}
-              className="authoring-interactive min-h-11 rounded-full bg-au-accent px-5 text-sm font-semibold text-white hover:bg-au-accent-hover active:bg-au-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
+              className="authoring-interactive inline-flex min-h-11 items-center gap-2 rounded-full bg-au-accent px-5 text-sm font-semibold text-white hover:bg-au-accent-hover active:bg-au-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
             >
-              {activity === "importing" ? "Importing…" : importLabel}
+              {activity === "importing" ? (
+                <>
+                  <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  Importing…
+                </>
+              ) : (
+                importLabel
+              )}
             </button>
           </div>
         </div>
@@ -673,11 +721,30 @@ const STEP_STATE_TEXT: Record<StepState, string> = {
 };
 
 function ProgressStep({ label, state }: { label: string; state: StepState }) {
+  const surface =
+    state === "failed"
+      ? "bg-au-danger-tint text-au-danger-text"
+      : state === "done"
+        ? "bg-au-success-tint/60 text-slate-800"
+        : state === "active"
+          ? "bg-au-accent-tint text-slate-900"
+          : "text-slate-600";
   return (
-    <li className="flex min-h-8 items-center justify-between gap-2 rounded-[9px] px-2.5 text-slate-700">
-      <span>{label}</span>
+    <li className={`flex min-h-8 items-center justify-between gap-2 rounded-[10px] px-2.5 py-1 transition-colors ${surface}`}>
+      <span className="flex items-center gap-2 font-medium">
+        {state === "done" ? (
+          <CheckCircle2 size={13} className="shrink-0 text-au-success-text" aria-hidden="true" />
+        ) : state === "active" ? (
+          <LoaderCircle size={13} className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none" aria-hidden="true" />
+        ) : state === "failed" ? (
+          <AlertCircle size={13} className="shrink-0 text-au-danger-text" aria-hidden="true" />
+        ) : (
+          <span className="mx-0.5 h-2 w-2 shrink-0 rounded-full bg-slate-300" aria-hidden="true" />
+        )}
+        <span>{label}</span>
+      </span>
       <span
-        className={`font-semibold ${state === "failed" ? "text-au-danger-text" : state === "done" ? "text-au-success-text" : "text-slate-600"}`}
+        className={`font-semibold ${state === "failed" ? "text-au-danger-text" : state === "done" ? "text-au-success-text" : state === "active" ? "text-au-accent" : "text-slate-500"}`}
       >
         {STEP_STATE_TEXT[state]}
       </span>
@@ -766,24 +833,57 @@ function replaceWorkbookAssetIds(value: unknown, assetIdByKey: Map<string, strin
 function DropTarget({
   file,
   checking,
+  activity,
+  isReady,
+  hasIssues,
   onChoose,
   onDrop,
 }: {
   file: File | null;
   checking: boolean;
+  activity: Activity;
+  isReady: boolean;
+  hasIssues: boolean;
   onChoose: () => void;
   onDrop: (file: File) => void;
 }) {
   const [dragging, setDragging] = useState(false);
+  const surfaceTone = dragging
+    ? "border-au-accent/55 bg-au-accent-tint"
+    : file && isReady
+      ? "border-emerald-600/35 bg-au-success-tint/35 hover:border-emerald-600/50"
+      : file && hasIssues
+        ? "border-amber-500/45 bg-au-warning-tint/35 hover:border-amber-500/60"
+        : "border-au-separator bg-au-fill hover:border-au-accent/40 hover:bg-au-accent-tint/50";
+  const badgeTone = checking
+    ? "bg-au-accent-tint text-au-accent ring-1 ring-au-accent/25"
+    : file && isReady
+      ? "bg-au-success-tint text-au-success-text ring-1 ring-emerald-600/20"
+      : file && hasIssues
+        ? "bg-au-warning-tint text-au-warning-text ring-1 ring-amber-500/25"
+        : "bg-au-surface text-au-accent shadow-sm ring-1 ring-au-separator";
+  const statusHeadline = checking
+    ? activity === "staging"
+      ? "Securing workbook visuals…"
+      : activity === "importing"
+        ? "Importing workbook…"
+        : "Preparing workbook…"
+    : (file?.name ?? "Drop your SAT Excel workbook");
+  const statusSubline = checking
+    ? file?.name ?? ".xlsx · up to 12 MB"
+    : file && isReady
+      ? "Workbook checked · ready to import"
+      : file && hasIssues
+        ? "Needs attention · choose corrected .xlsx"
+        : ".xlsx · up to 12 MB";
+
   return (
     <button
       type="button"
       disabled={checking}
       aria-label="Choose or drop SAT Excel workbook"
       onClick={onChoose}
-      className={`min-h-11 w-full rounded-[20px] border border-dashed px-5 py-6 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent disabled:cursor-wait ${
-        dragging ? "border-au-accent/55 bg-au-accent-tint" : "border-au-separator bg-au-fill hover:border-au-accent/40 hover:bg-au-accent-tint/50"
-      }`}
+      className={`min-h-11 w-full rounded-[20px] border border-dashed px-5 py-6 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent disabled:cursor-wait ${surfaceTone}`}
       onDragEnter={(event) => {
         event.preventDefault();
         setDragging(true);
@@ -797,15 +897,25 @@ function DropTarget({
         if (nextFile) onDrop(nextFile);
       }}
     >
-      <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-au-surface text-au-accent shadow-sm ring-1 ring-au-separator" aria-hidden="true">
-        <UploadCloud size={20} aria-hidden="true" />
+      <span className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full ${badgeTone}`} aria-hidden="true">
+        {checking ? (
+          <LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        ) : file && isReady ? (
+          <CheckCircle2 size={20} aria-hidden="true" />
+        ) : file && hasIssues ? (
+          <AlertCircle size={20} aria-hidden="true" />
+        ) : (
+          <UploadCloud size={20} aria-hidden="true" />
+        )}
       </span>
       <p className="mt-3 truncate text-sm font-semibold text-slate-900">
-        {checking ? "Preparing workbook…" : (file?.name ?? "Drop your SAT Excel workbook")}
+        {statusHeadline}
       </p>
-      <p className="mt-1 text-xs leading-4 text-slate-600">.xlsx · up to 12 MB</p>
-      <span className="mt-3 inline-flex min-h-10 items-center rounded-full bg-au-accent px-4 text-sm font-semibold text-white">
-        Choose File
+      <p className={`mt-1 text-xs leading-4 ${file && isReady ? "font-medium text-au-success-text" : file && hasIssues ? "font-medium text-au-warning-text" : "text-slate-600"}`}>
+        {statusSubline}
+      </p>
+      <span className={`mt-3 inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}>
+        {file ? "Choose another file" : "Choose File"}
       </span>
     </button>
   );

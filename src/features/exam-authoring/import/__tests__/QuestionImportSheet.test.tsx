@@ -67,11 +67,14 @@ describe("QuestionImportSheet", () => {
     expect(screen.getByText(/Remove 2 rows/)).toBeInTheDocument();
   });
 
-  it("lists excluded rows with reasons", async () => {
+  it("lists excluded rows with reasons and previews ready questions", async () => {
     renderSheet();
     setSource(HEADER + validRow(1) + "Broken\tA1\tB1\tC1\tD1\tZ\tx\ty\tmedium\n");
     const list = await screen.findByRole("list", { name: "Excluded rows" });
     expect(list.textContent).toMatch(/Row 3 excluded/);
+    const previewList = screen.getByRole("list", { name: "Ready questions preview" });
+    expect(previewList).toHaveTextContent("Question 1");
+    expect(previewList).toHaveTextContent("Key A");
     expect(screen.getByRole("button", { name: "Import 1 valid question" })).toBeEnabled();
   });
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckCircle2, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SatButton } from "../../../../products/sat/ui/SatPage";
 import { wordCountLabel as words } from "@shared/sat/wordVault";
@@ -54,11 +55,33 @@ export function WordVaultSettings({ examId, canEdit, onEditExam }: {
       {data && data.staleCount > 0 ? (
         <p className="text-sm text-au-warning-text">{words(data.staleCount)} refer to changed questions. Import a corrected workbook before publishing.</p>
       ) : null}
-      <p role="status" className={saved === null ? "sr-only" : "text-sm text-au-success-text"}>
-        {saved === null ? "" : saved.version
-          ? `Version ${saved.version.number} updated.${saved.draftUpdated ? " Your draft now carries the same words." : ""} Students will get the changes on their next PDF download.`
-          : saved.count === 0 ? "Draft vocabulary removed." : `${words(saved.count)} saved to the draft.`}
-      </p>
+      <div
+        role="status"
+        className={
+          saved === null
+            ? "sr-only"
+            : "flex items-center justify-between gap-3 rounded-xl bg-au-success-tint px-3.5 py-2.5 text-sm font-medium text-au-success-text"
+        }
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {saved !== null ? <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" /> : null}
+          <span>
+            {saved === null ? "" : saved.version
+              ? `Version ${saved.version.number} updated.${saved.draftUpdated ? " Your draft now carries the same words." : ""} Students will get the changes on their next PDF download.`
+              : saved.count === 0 ? "Draft vocabulary removed." : `${words(saved.count)} saved to the draft.`}
+          </span>
+        </span>
+        {saved !== null ? (
+          <button
+            type="button"
+            onClick={() => setSaved(null)}
+            aria-label="Dismiss vocabulary notice"
+            className="grid size-7 shrink-0 place-items-center rounded-lg text-au-success-text/80 hover:bg-emerald-600/10 hover:text-au-success-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
       {open ? (
         <WordVaultImportSheet
           open

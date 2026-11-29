@@ -1,7 +1,7 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { spineMotion } from "@/src/shared/motion";
-import { AlertTriangle, ArrowLeft, CalendarPlus, Download, Eye, FileUp, MoreHorizontal, Settings2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarPlus, Download, Eye, FileUp, LoaderCircle, MoreHorizontal, Settings2 } from "lucide-react";
 import { SatWorkspaceSwitcher } from "@/src/products/sat/ui/SatWorkspaceNav";
 import { SatMenu, type SatMenuItem } from "@/src/products/sat/ui/Menu";
 import { SatStatusPill } from "@/src/products/sat/ui/SatPage";
@@ -178,11 +178,16 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
               type="button"
               onClick={onDownloadExample}
               disabled={downloadExampleBusy}
+              aria-busy={downloadExampleBusy || undefined}
               aria-label="Download score report example"
               title="Download this exam’s score report example with the answer key and The Word Vault"
               className={QUIET}
             >
-              <Download size={16} aria-hidden="true" />
+              {downloadExampleBusy ? (
+                <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Download size={16} aria-hidden="true" />
+              )}
               <span className="hidden lg:inline">{downloadExampleBusy ? "Preparing…" : "Example PDF"}</span>
             </button>
           ) : null}

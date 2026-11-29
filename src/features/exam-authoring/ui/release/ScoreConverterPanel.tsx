@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { CheckCircle2, LoaderCircle } from "lucide-react";
 import { ApiError } from "../../../../shared/api-client/errors";
 import { useClassroomPlan, useScoreConverter, useSetScoreConverter } from "../../api/assessmentQueries";
 import { SectionHeading } from "./releaseChrome";
@@ -22,7 +23,26 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
   const planQuery = useClassroomPlan(examId);
   const save = useSetScoreConverter(examId);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<"upload" | "remove" | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const wasPendingRef = useRef(false);
   const converter = query.data?.converter ?? null;
+
+  useEffect(() => {
+    if (save.isPending) {
+      wasPendingRef.current = true;
+      setSavedNotice(null);
+      return;
+    }
+    if (wasPendingRef.current) {
+      wasPendingRef.current = false;
+      if (!save.error && lastAction) {
+        setSavedNotice(
+          lastAction === "remove" ? "Score converter removed." : "Score converter saved."
+        );
+      }
+    }
+  }, [lastAction, save.error, save.isPending]);
   const plan = planQuery.data?.plan ?? null;
   const isFlexible = planQuery.data?.flexible === true;
   const hasM1Only = plan != null && Object.values(plan).some((shape) => shape === "m1_only");
@@ -43,6 +63,7 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
     event.target.value = "";
     if (!file) return;
     setFileError(null);
+    setSavedNotice(null);
     let parsed: unknown;
     try {
       parsed = JSON.parse(await file.text());
@@ -50,6 +71,7 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
       setFileError("The file is not valid JSON.");
       return;
     }
+    setLastAction("upload");
     save.mutate(parsed);
   };
 
@@ -100,11 +122,32 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
           </label>
         )}
         {converter ? (
-          <button type="button" disabled={removeDisabled} onClick={() => save.mutate(null)} className="sat-btn sat-btn--secondary sat-press">
+          <button
+            type="button"
+            disabled={removeDisabled}
+            onClick={() => {
+              setFileError(null);
+              setSavedNotice(null);
+              setLastAction("remove");
+              save.mutate(null);
+            }}
+            className="sat-btn sat-btn--secondary sat-press"
+          >
             Remove converter
           </button>
         ) : null}
       </div>
+      {save.isPending ? (
+        <p role="status" className="mt-2 flex items-center gap-1.5 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]">
+          <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          {lastAction === "remove" ? "Removing converter…" : "Saving converter…"}
+        </p>
+      ) : savedNotice && !(fileError ?? saveError) ? (
+        <p role="status" className="mt-2 flex items-center gap-1.5 text-[14px] font-medium leading-5 text-au-success-text">
+          <CheckCircle2 size={15} aria-hidden="true" />
+          {savedNotice}
+        </p>
+      ) : null}
       {fileError ?? saveError ? (
         <p role="alert" className="mt-2 text-[14px] leading-5 text-[var(--sat-staff-danger,#d70015)]">
           {fileError ?? saveError}

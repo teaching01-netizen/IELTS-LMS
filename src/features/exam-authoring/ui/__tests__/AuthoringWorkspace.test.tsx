@@ -568,12 +568,15 @@ describe("AuthoringWorkspace (spine-only)", () => {
     expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
   });
 
-  it("downloads the score report example from the Questions header", async () => {
+  it("downloads the score report example from the Questions header and confirms completion", async () => {
     harness.useOptionalAuthSession.mockImplementation(() => ({ session: { user: { id: "staff-1", role: "builder" } } }));
     (harness.example.save as unknown as { mockResolvedValue: (value: unknown) => void }).mockResolvedValue(undefined);
     renderWorkspace();
     fireEvent.click(await screen.findByRole("button", { name: "Download score report example" }));
     await waitFor(() => expect(harness.example.save).toHaveBeenCalledWith("exam-1"));
+    expect(await screen.findByText("Score report example PDF downloaded.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Score report example PDF downloaded.")).not.toBeInTheDocument();
   });
 
   it("adds a question after the active one with an order-protected placement", async () => {

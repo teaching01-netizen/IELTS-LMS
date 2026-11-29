@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type {
   AssessmentAuthoringShell,
   AssessmentValidationIssue,
+  BatchQuestionDraft,
   QuestionRevision,
   SatPublishScope,
 } from "../contracts/assessment";
@@ -50,7 +51,7 @@ import { QuestionImportSheet } from "../import/QuestionImportSheet";
 import { SatWorkbookImportSheet } from "../import/SatWorkbookImportSheet";
 import { WordVaultImportSheet } from "../import/WordVaultImportSheet";
 import { SampleExamLoadDialog } from "./SampleExamLoadDialog";
-import { WorkbookImportUndoBanner } from "./WorkbookImportUndoBanner";
+import { AuthoringFeedbackBanner, WorkbookImportUndoBanner } from "./WorkbookImportUndoBanner";
 import { useOptionalAuthSession } from "../../auth/api/authSession";
 import { buildStaffDraftKey } from "../../../utils/staffDraftKey";
 import { wordCountLabel } from "@shared/sat/wordVault";
@@ -236,6 +237,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
   const [keepMetadataForNext, setKeepMetadataForNext] = useState(true);
   const [wordVaultNotice, setWordVaultNotice] = useState<string | null>(null);
   const [wordVaultStatus, setWordVaultStatus] = useState<WordVaultStatus | null>(null);
+  const [activityNotice, setActivityNotice] = useState<string | null>(null);
   const [exampleBusy, setExampleBusy] = useState(false);
   const [focusField, setFocusField] = useState<string | null>(null);
   // Which FIELD an inspector shortcut belongs to is a workspace concern (the
@@ -532,8 +534,10 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     if (exampleBusy) return;
     setExampleBusy(true);
     setNavigationError(null);
+    setActivityNotice(null);
     try {
       await saveScoreReportExample(examId);
+      setActivityNotice("Score report example PDF downloaded.");
     } catch (cause) {
       setNavigationError(
         cause instanceof Error ? cause.message : "Couldn’t prepare the score report example. Try again."
@@ -953,6 +957,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
 
   const handleLoadSampleExam = useCallback(async () => {
     setNavigationError(null);
+    setActivityNotice(null);
     if (!(await flushBeforeNavigation())) return;
     try {
       const latest = await assessmentAuthoringApi.getShell(examId);
@@ -963,7 +968,12 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       const nextShell = await loadSampleExam.mutateAsync(buildCompleteSatSample(latest.shell));
       applyReplacedShell(nextShell);
       setSampleDialogOpen(false);
-      announceWorkspaceCommand("sample.loaded", { questionCount: nextShell.sections.reduce((total, section) => total + section.modules.reduce((count, module) => count + module.questions.length, 0), 0) });
+      const loadedCount = nextShell.sections.reduce(
+        (total, section) => total + section.modules.reduce((count, module) => count + module.questions.length, 0),
+        0
+      );
+      setActivityNotice(`Loaded ${loadedCount} sample SAT questions into this draft.`);
+      announceWorkspaceCommand("sample.loaded", { questionCount: loadedCount });
     } catch (error) {
       setSampleDialogOpen(false);
       setNavigationError(
@@ -1158,13 +1168,37 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       onSaved={handleWordVaultSaved}
     />
   ) : null;
+  const moduleDestinationLabel =
+    [selectedSection?.title, selectedModule?.title].filter(Boolean).join(" · ") || undefined;
+  const handleModuleBatchImport = useCallback(
+    async (drafts: BatchQuestionDraft[]) => {
+      await handleBatchImport(drafts);
+      const count = drafts.length;
+      const destination = moduleDestinationLabel ?? "this module";
+      setActivityNotice(
+        `Imported ${count} ${count === 1 ? "question" : "questions"} into ${destination}.`
+      );
+    },
+    [handleBatchImport, moduleDestinationLabel]
+  );
+
   const wordVaultFeedback = wordVaultNotice ? (
-    <div role="status" className="flex flex-wrap items-center justify-center gap-2 border-b px-5 py-2 text-center text-xs font-medium">
-      <span>{wordVaultNotice}</span>
-      <button type="button" className="font-semibold underline" onClick={() => setWordVaultNotice(null)}>
-        Dismiss
-      </button>
-    </div>
+    <AuthoringFeedbackBanner
+      message={wordVaultNotice}
+      tone="success"
+      role="status"
+      testId="word-vault-import-banner"
+      onDismiss={() => setWordVaultNotice(null)}
+    />
+  ) : null;
+  const activityFeedback = activityNotice ? (
+    <AuthoringFeedbackBanner
+      message={activityNotice}
+      tone="success"
+      role="status"
+      testId="authoring-activity-banner"
+      onDismiss={() => setActivityNotice(null)}
+    />
   ) : null;
 
   // The shell read is GET-only and never creates a draft. When there is no
@@ -1222,11 +1256,16 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
         <div className="sat-product" data-authoring-workspace="lifecycle">
           {recoverySurfaces}
           {navigationError ? (
-            <p role="status" className="border-b px-5 py-2 text-center text-sm">
-              {navigationError}
-            </p>
+            <AuthoringFeedbackBanner
+              message={navigationError}
+              tone={classifyWorkspaceNotice(navigationError)}
+              role="status"
+              testId="workspace-notice-banner"
+              onDismiss={() => setNavigationError(null)}
+            />
           ) : null}
           {wordVaultFeedback}
+          {activityFeedback}
           {lifecycleContent}
           {wordVaultSheet}
           {settingsSheet}
@@ -1516,11 +1555,16 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
             <>
               {recoverySurfaces}
               {navigationError ? (
-                <div role="alert" className="border-b px-5 py-2 text-center text-xs font-medium">
-                  {navigationError}
-                </div>
+                <AuthoringFeedbackBanner
+                  message={navigationError}
+                  tone={classifyWorkspaceNotice(navigationError)}
+                  role="alert"
+                  testId="workspace-notice-banner"
+                  onDismiss={() => setNavigationError(null)}
+                />
               ) : null}
               {wordVaultFeedback}
+              {activityFeedback}
               {activeRaceNotice ? (
                 <div className={`${coeditUiActive && publishedFrozen ? "hidden" : ""} border-b px-5 py-2 text-center text-xs font-semibold text-destructive`}>
                   {activeRaceNotice}
@@ -1759,11 +1803,12 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
           open={importOpen}
           sectionKey={selectedSection?.sectionKey ?? "reading-writing"}
           remainingCapacity={importRemaining}
+          {...(moduleDestinationLabel ? { destinationLabel: moduleDestinationLabel } : {})}
           isImporting={batchCreate.isPending}
           onClose={() => {
             if (!batchCreate.isPending) setImportOpen(false);
           }}
-          onImport={handleBatchImport}
+          onImport={handleModuleBatchImport}
         />
         {workbookBaseline ? (
           <SatWorkbookImportSheet
@@ -1791,6 +1836,16 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       </>
     );
   }
+}
+
+function classifyWorkspaceNotice(message: string): "success" | "warning" | "danger" {
+  if (/copied to the clipboard|added to the shared draft|device draft was discarded/i.test(message)) {
+    return "success";
+  }
+  if (/recovered unsaved changes/i.test(message)) {
+    return "warning";
+  }
+  return "danger";
 }
 
 export function getShellProvider(shell: AssessmentAuthoringShell): string {

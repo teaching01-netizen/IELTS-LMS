@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "lucide-react";
 import type { BatchQuestionDraft } from "../contracts/assessment";
+import { plainTextFromContent } from "../editor/richContent";
 import { parseQuestionImport } from "./questionImportParser";
 import { AuthoringDialog } from "../ui/authoringPrimitives";
 
@@ -61,6 +62,13 @@ export function QuestionImportSheet({
     disabledReason = `Remove ${validCount - remainingCapacity} row${validCount - remainingCapacity === 1 ? "" : "s"}: this module has room for ${pluralQuestions(remainingCapacity)}.`;
   }
   const canImport = disabledReason === null && !pending;
+
+  useEffect(() => {
+    if (open) {
+      setSource(TEMPLATE);
+      setRuntimeError(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (runtimeError) errorRef.current?.focus();
@@ -226,6 +234,36 @@ export function QuestionImportSheet({
                 Paste question rows to validate them before import.
               </p>
             )}
+            {validCount > 0 ? (
+              <ul aria-label="Ready questions preview" className="mt-3 divide-y divide-au-separator overflow-hidden rounded-[12px] border border-au-separator bg-au-surface">
+                {result.drafts.slice(0, 20).map((draft, index) => {
+                  const promptText = plainTextFromContent(draft.prompt).trim() || "Untitled question";
+                  const keyBadge =
+                    draft.answer.kind === "single_choice"
+                      ? draft.answer.correctOptionId
+                        ? `Key ${draft.answer.correctOptionId}`
+                        : "Multiple choice"
+                      : `Response: ${draft.answer.acceptedResponses[0] ?? "numeric"}`;
+                  return (
+                    <li key={index} className="flex items-start justify-between gap-2.5 px-3 py-2 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-slate-900">
+                          <span className="mr-1.5 tabular-nums text-slate-400">#{index + 1}</span>
+                          {promptText}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] capitalize text-slate-500">
+                          {draft.metadata.difficulty}
+                          {draft.metadata.domain ? ` · ${draft.metadata.domain.replace(/-/g, " ")}` : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-au-fill px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {keyBadge}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
           </div>
         </section>
       </div>
@@ -250,9 +288,16 @@ export function QuestionImportSheet({
             disabled={!canImport}
             aria-describedby="sat-question-import-hint"
             onClick={() => void importReady()}
-            className="authoring-button authoring-button--primary min-h-11"
+            className="authoring-button authoring-button--primary inline-flex min-h-11 items-center gap-2"
           >
-            {pending ? "Importing…" : `Import ${validCount} valid ${validCount === 1 ? "question" : "questions"}`}
+            {pending ? (
+              <>
+                <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Importing…
+              </>
+            ) : (
+              `Import ${validCount} valid ${validCount === 1 ? "question" : "questions"}`
+            )}
           </button>
         </div>
       </footer>

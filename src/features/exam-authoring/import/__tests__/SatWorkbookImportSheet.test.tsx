@@ -159,7 +159,15 @@ describe("SAT workbook import sheet", () => {
     expect(await screen.findByRole("img", { name: "Uploaded graph" })).toHaveAttribute("src", "/qa-graph.png");
   });
 
-  it("describes the authoring guidance included in the template", () => {
+  it("describes the authoring guidance included in the template and confirms template download", async () => {
+    vi.spyOn(assessmentAuthoringApi, "getSatWorkbookTemplate").mockResolvedValue(
+      new Blob(["xlsx"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+    );
+    const createObjectURL = vi.fn(() => "blob:sat-template");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: revokeObjectURL });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     render(
       <SatWorkbookImportSheet
         open
@@ -176,6 +184,13 @@ describe("SAT workbook import sheet", () => {
     expect(
       screen.getByText(/Includes a copyable AI prompt, authoring guide, and import checklist\./)
     ).toBeInTheDocument();
+
+    fireEvent.click(download);
+    expect(
+      await screen.findByText(/Template downloaded — fill in any modules you have, then upload above\./)
+    ).toBeInTheDocument();
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:sat-template");
   });
 
   it("rejects a non-xlsx file before previewing it", async () => {
