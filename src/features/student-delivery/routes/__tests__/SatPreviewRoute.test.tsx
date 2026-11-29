@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -221,6 +221,35 @@ describe("SatPreviewRoute", () => {
     expect(await screen.findByText("Math preview question")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /calculator/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /reference/i })).toBeInTheDocument();
+  });
+
+  it("keeps preview navigation hidden until pinch zoom returns to normal", async () => {
+    const viewport = Object.assign(new EventTarget(), {
+      scale: 1, width: 1024, height: 768, offsetLeft: 0, offsetTop: 0,
+    });
+    vi.stubGlobal("visualViewport", viewport);
+    const setScale = (scale: number) => act(() => {
+      viewport.scale = scale;
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    try {
+      render(<MemoryRouter><SatPreviewRoute examId="exam-1" /></MemoryRouter>);
+      const openerName = /open question navigator/i;
+      fireEvent.click(await screen.findByRole("button", { name: openerName }));
+      expect(screen.getByRole("dialog", { name: /questions/i })).toBeInTheDocument();
+
+      setScale(2);
+      expect(screen.queryByRole("button", { name: openerName })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: /questions/i })).not.toBeInTheDocument();
+      setScale(1.2);
+      expect(screen.getByText("Preview question")).toBeVisible();
+      expect(screen.queryByRole("button", { name: openerName })).not.toBeInTheDocument();
+
+      setScale(1);
+      expect(screen.getByRole("button", { name: openerName })).toHaveAttribute("aria-expanded", "false");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("prewarms upcoming Math during the preview break and retains frames through review", async () => {

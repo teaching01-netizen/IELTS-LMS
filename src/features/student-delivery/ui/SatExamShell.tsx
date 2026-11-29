@@ -168,6 +168,21 @@ export function SatExamShell(props: SatExamShellProps) {
 }
 
 function SatExamShellContent(props: SatExamShellProps) {
+  const [nativePinchZoomed, setNativePinchZoomed] = useState(false);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    // Treat subpixel scale noise at 100% as the normal view.
+    const update = () => setNativePinchZoomed(viewport.scale > 1.001);
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    update();
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+
   const [referenceExpanded, setReferenceExpanded] = useState(false);
   const referenceBodyRef = useRef<HTMLElement | null>(null);
   const [narrowReferenceBody, setNarrowReferenceBody] = useState(false);
@@ -309,6 +324,10 @@ function SatExamShellContent(props: SatExamShellProps) {
     // Both note editors live in the inline Notes column, which is part of the
     // layout rather than a top-bar popover, so nothing aliases here for them.
     : null;
+  const closeSurface = interaction.closeSurface;
+  useLayoutEffect(() => {
+    if (nativePinchZoomed && activeOverlay === "navigator") closeSurface();
+  }, [nativePinchZoomed, activeOverlay, closeSurface]);
   const routeModalOpen = props.helpOpen === true || props.shortcutsOpen === true;
   const floatingToolOpen = props.calculatorOpen || props.referenceOpen;
 
@@ -573,7 +592,6 @@ function SatExamShellContent(props: SatExamShellProps) {
     <SatContrastContext.Provider value={props.readingPreferences.contrastMode ?? 'default'}>
     <SatExamZoomPlane
       portalOverlays
-      pinFooterOnPinch
       scale={screenZoom}
       height={props.examHeight}
       contrastMode={props.readingPreferences.contrastMode ?? 'default'}
@@ -842,31 +860,35 @@ function SatExamShellContent(props: SatExamShellProps) {
         </div>
       </main>
 
-      <div className="sat-exam-footer-row row-start-5 min-w-0">
-      <SatExamFooter
-        candidateName={props.candidateName}
-        questionIndex={props.questionIndex}
-        questionCount={props.questionCount}
-        navigatorOpen={activeOverlay === "navigator"}
-        navigatorButtonId={navigatorButtonId}
-        navigatorPanelId={navigatorPanelId}
-        blocked={props.blocked}
-        onPrevious={props.onPrevious}
-        onNext={props.onNext}
-        onOpenNavigator={() => toggleOverlay("navigator")}
-        onReviewModule={props.onReviewModule}
-      />
-      </div>
-      <SatQuestionNavigator
-        id={navigatorPanelId}
-        open={activeOverlay === "navigator"}
-        sectionLabel={props.sectionLabel}
-        items={props.navigationItems}
-        returnFocusId={navigatorButtonId}
-        onSelectQuestion={props.onSelectQuestion}
-        onReviewModule={props.onReviewModule}
-        onClose={closeOverlay}
-      />
+      {!nativePinchZoomed ? (
+        <>
+          <div className="row-start-5 min-w-0">
+            <SatExamFooter
+              candidateName={props.candidateName}
+              questionIndex={props.questionIndex}
+              questionCount={props.questionCount}
+              navigatorOpen={activeOverlay === "navigator"}
+              navigatorButtonId={navigatorButtonId}
+              navigatorPanelId={navigatorPanelId}
+              blocked={props.blocked}
+              onPrevious={props.onPrevious}
+              onNext={props.onNext}
+              onOpenNavigator={() => toggleOverlay("navigator")}
+              onReviewModule={props.onReviewModule}
+            />
+          </div>
+          <SatQuestionNavigator
+            id={navigatorPanelId}
+            open={activeOverlay === "navigator"}
+            sectionLabel={props.sectionLabel}
+            items={props.navigationItems}
+            returnFocusId={navigatorButtonId}
+            onSelectQuestion={props.onSelectQuestion}
+            onReviewModule={props.onReviewModule}
+            onClose={closeOverlay}
+          />
+        </>
+      ) : null}
       {/* The Notes column is not mounted here: it is rendered by the question
           workspace from SatNotesSurfaceContext, so it occupies layout space
           between the passage and the question instead of floating over them. */}
