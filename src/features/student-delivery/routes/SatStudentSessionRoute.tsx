@@ -446,7 +446,7 @@ export function SatStudentSessionRoute({
     state.phase === "directions" ||
     state.phase === "break" ||
     state.phase === "submitting";
-  const examViewport = useStudentExamViewport(examViewportActive, { preserveLayoutOnPinch: true });
+  const examViewport = useStudentExamViewport(examViewportActive, { adaptToBrowserZoom: true });
   useStudentExamPageLock(examViewportActive);
   useStudentFocusedControlVisibility(examViewportActive && examViewport.keyboardOpen);
   const flushAnnotations = useCallback(() => {

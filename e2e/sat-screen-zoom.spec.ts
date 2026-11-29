@@ -236,6 +236,45 @@ async function waitForSatSaved(page: Page) {
 test.describe('SAT screen zoom', () => {
   test.describe.configure({ timeout: 240_000 });
 
+  test('keeps the desktop footer in place at every Display zoom', async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 900 } });
+    try {
+      await page.goto('/__dev/sat-accessibility');
+      const footer = page.locator('.sat-exam-footer');
+      const navigatorButton = page.getByRole('button', { name: /open question navigator/i });
+      await expect(footer).toBeVisible();
+      const baseline = (await footer.boundingBox())!;
+      const baselineButton = (await navigatorButton.boundingBox())!;
+      const baselineHeader = (await page.locator('.sat-exam-topbar').boundingBox())!;
+
+      for (const zoom of [0.5, 0.75, 1.25, 1.5, 1]) {
+        await setScreenZoom(page, zoom);
+        const box = (await footer.boundingBox())!;
+        const button = (await navigatorButton.boundingBox())!;
+        const header = (await page.locator('.sat-exam-topbar').boundingBox())!;
+        expect(box.y + box.height).toBeCloseTo(900, 0);
+        expect(box.width).toBeCloseTo(baseline.width, 0);
+        expect(box.height).toBeCloseTo(baseline.height, 0);
+        expect(button.y).toBeCloseTo(baselineButton.y, 0);
+        expect(button.height).toBeCloseTo(baselineButton.height, 0);
+        expect(header.height).toBeCloseTo(baselineHeader.height * zoom, 0);
+      }
+
+      await setScreenZoom(page, 0.5);
+      await navigatorButton.click();
+      const navigator = page.locator('[data-sat-navigator-presentation]');
+      await expect(navigator).toBeVisible();
+      const panel = (await navigator.boundingBox())!;
+      expect(panel.y + panel.height).toBeLessThanOrEqual(baseline.y + 5);
+      await navigator.getByRole('button', { name: /^Question 2,/ }).click();
+      await expect(navigatorButton).toHaveAccessibleName(/Question 2 of/);
+      await page.getByRole('button', { name: 'Previous question' }).click();
+      await expect(navigatorButton).toHaveAccessibleName(/Question 1 of/);
+    } finally {
+      await page.close();
+    }
+  });
+
   test('pins footer navigation during native pinch zoom', async ({ page, browser, browserName }) => {
     test.skip(browserName !== 'chromium', 'Native two-finger input is driven through Chromium CDP.');
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -430,7 +469,7 @@ test.describe('SAT screen zoom', () => {
         const geometry = await readShellGeometry(studentPage);
         expect(geometry.zoom).toBe(zoom);
         expect(geometry.topbar!.height).toBeCloseTo(baseline.topbar!.height * zoom, 0);
-        expect(geometry.footer!.height).toBeCloseTo(baseline.footer!.height * zoom, 0);
+        expect(geometry.footer!.height).toBeCloseTo(baseline.footer!.height, 0);
         expect(geometry.main!.height).toBeGreaterThan(0);
         expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth + 1);
       }

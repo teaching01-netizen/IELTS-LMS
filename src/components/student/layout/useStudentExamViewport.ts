@@ -48,7 +48,7 @@ function readVisualViewport() {
  */
 export function useStudentExamViewport(
   active: boolean,
-  { preserveLayoutOnPinch = false } = {},
+  { adaptToBrowserZoom = false } = {},
 ): StudentExamViewportState {
   const [state, setState] = useState<StudentExamViewportState>(() => {
     if (typeof window === 'undefined') {
@@ -96,26 +96,31 @@ export function useStudentExamViewport(
         widthChanged && heightChanged
           ? currentOrientation
           : (refs.previousOrientation ?? currentOrientation);
+      const layoutResized = adaptToBrowserZoom && refs.layoutWidth > 0 && visualHeight > 0 &&
+        layoutWidth !== refs.layoutWidth && layoutHeight !== refs.layoutHeight;
+      // Measure keyboard occlusion in layout pixels even during a pinch.
+      const heightInLayout = adaptToBrowserZoom ? visualHeight * Math.max(1, visualScale) : visualHeight;
       const output = resolveStudentExamViewportPolicy({
-        previousStableHeight: refs.previousStableHeight,
-        // Measure keyboard occlusion in layout pixels even during a pinch.
-        currentVisualHeight: preserveLayoutOnPinch ? visualHeight * Math.max(1, visualScale) : visualHeight,
+        // Desktop page zoom changes both layout axes, even with an answer focused.
+        previousStableHeight: layoutResized ? layoutHeight : refs.previousStableHeight,
+        currentVisualHeight: heightInLayout,
         layoutHeight,
         editableFocused: refs.editableFocused,
         orientation,
         previousOrientation: refs.previousOrientation,
         keyboardOpen: refs.keyboardOpen,
       });
+      const stableExamHeight = layoutResized && !output.keyboardOpen ? heightInLayout : output.stableExamHeight;
 
       refs.layoutWidth = layoutWidth;
       refs.layoutHeight = layoutHeight;
-      refs.previousStableHeight = output.stableExamHeight;
+      refs.previousStableHeight = stableExamHeight;
       refs.previousOrientation = orientation;
       refs.keyboardOpen = output.keyboardOpen;
 
       setState((current) => {
         if (
-          current.stableExamHeight === output.stableExamHeight &&
+          current.stableExamHeight === stableExamHeight &&
           current.visualViewportHeight === visualHeight &&
           current.visualViewportOffsetTop === offsetTop &&
           current.keyboardOpen === output.keyboardOpen
@@ -123,7 +128,7 @@ export function useStudentExamViewport(
           return current;
         }
         return {
-          stableExamHeight: output.stableExamHeight,
+          stableExamHeight,
           visualViewportHeight: visualHeight,
           visualViewportOffsetTop: offsetTop,
           keyboardOpen: output.keyboardOpen,
@@ -162,7 +167,7 @@ export function useStudentExamViewport(
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
     };
-  }, [active, preserveLayoutOnPinch]);
+  }, [active, adaptToBrowserZoom]);
 
   return state;
 }

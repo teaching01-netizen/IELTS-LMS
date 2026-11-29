@@ -94,7 +94,7 @@ describe('useStudentExamViewport', () => {
     installVisualViewport(512);
     const viewport = visualViewportMock!;
     viewport.scale = 2;
-    const { result } = renderHook(() => useStudentExamViewport(true, { preserveLayoutOnPinch: true }));
+    const { result } = renderHook(() => useStudentExamViewport(true, { adaptToBrowserZoom: true }));
     expect(result.current.stableExamHeight).toBe(1024);
     expect(result.current.visualViewportHeight).toBe(512);
 
@@ -108,6 +108,23 @@ describe('useStudentExamViewport', () => {
       viewport.dispatchResize();
     });
     expect(result.current.keyboardOpen).toBe(true);
+    expect(result.current.stableExamHeight).toBe(1024);
+  });
+
+  it('updates the exam height through desktop page zoom with an answer focused', () => {
+    installVisualViewport(1024);
+    const { result } = renderHook(() => useStudentExamViewport(true, { adaptToBrowserZoom: true }));
+    act(() => {
+      focusEditable();
+      resizeWindow(614, 819);
+    });
+    expect(result.current.keyboardOpen).toBe(false);
+    expect(result.current.stableExamHeight).toBe(819);
+
+    act(() => {
+      resizeWindow(768, 1024);
+    });
+    expect(result.current.keyboardOpen).toBe(false);
     expect(result.current.stableExamHeight).toBe(1024);
   });
 

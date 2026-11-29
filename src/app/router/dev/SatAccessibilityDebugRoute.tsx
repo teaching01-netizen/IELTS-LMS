@@ -259,7 +259,7 @@ export function SatAccessibilityDebugRoute() {
   /** The attempt-scoped half of the fit's rule, held where delivery holds it. */
   const [screenZoomDecided, setScreenZoomDecided] = useState(false);
   const reading = useSatReadingPreferences("debug-schedule", "debug-attempt");
-  const examViewport = useStudentExamViewport(true, { preserveLayoutOnPinch: true });
+  const examViewport = useStudentExamViewport(true, { adaptToBrowserZoom: true });
   useStudentExamPageLock(true);
   useStudentFocusedControlVisibility(examViewport.keyboardOpen);
   const [response, setResponse] = useState<SatQuestionResponseDraft>({
