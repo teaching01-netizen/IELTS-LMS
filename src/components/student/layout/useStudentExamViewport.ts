@@ -29,6 +29,7 @@ function readVisualViewport() {
   const visualViewport = window.visualViewport;
   return {
     visualHeight: visualViewport?.height ?? window.innerHeight,
+    visualScale: visualViewport?.scale ?? 1,
     offsetTop: visualViewport?.offsetTop ?? 0,
     layoutWidth: window.innerWidth,
     layoutHeight: window.innerHeight,
@@ -45,7 +46,10 @@ function readVisualViewport() {
  *   orientationchange, focusin, focusout
  * It never updates during `input`, `keydown`, or individual typed characters.
  */
-export function useStudentExamViewport(active: boolean): StudentExamViewportState {
+export function useStudentExamViewport(
+  active: boolean,
+  { preserveLayoutOnPinch = false } = {},
+): StudentExamViewportState {
   const [state, setState] = useState<StudentExamViewportState>(() => {
     if (typeof window === 'undefined') {
       return {
@@ -81,7 +85,7 @@ export function useStudentExamViewport(active: boolean): StudentExamViewportStat
     const refs = refsRef.current;
 
     const evaluate = () => {
-      const { visualHeight, offsetTop, layoutWidth, layoutHeight } = readVisualViewport();
+      const { visualHeight, visualScale, offsetTop, layoutWidth, layoutHeight } = readVisualViewport();
       const currentOrientation: 'portrait' | 'landscape' =
         layoutWidth >= layoutHeight ? 'landscape' : 'portrait';
       const widthChanged =
@@ -94,7 +98,8 @@ export function useStudentExamViewport(active: boolean): StudentExamViewportStat
           : (refs.previousOrientation ?? currentOrientation);
       const output = resolveStudentExamViewportPolicy({
         previousStableHeight: refs.previousStableHeight,
-        currentVisualHeight: visualHeight,
+        // Measure keyboard occlusion in layout pixels even during a pinch.
+        currentVisualHeight: preserveLayoutOnPinch ? visualHeight * Math.max(1, visualScale) : visualHeight,
         layoutHeight,
         editableFocused: refs.editableFocused,
         orientation,
@@ -157,7 +162,7 @@ export function useStudentExamViewport(active: boolean): StudentExamViewportStat
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
     };
-  }, [active]);
+  }, [active, preserveLayoutOnPinch]);
 
   return state;
 }

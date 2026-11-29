@@ -236,6 +236,88 @@ async function waitForSatSaved(page: Page) {
 test.describe('SAT screen zoom', () => {
   test.describe.configure({ timeout: 240_000 });
 
+  test('pins footer navigation during native pinch zoom', async ({ page, browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Native two-finger input is driven through Chromium CDP.');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { studentContext, studentPage } = await createRunningSatSession(browser, page, {
+      label: 'pinch-zoom',
+      studentContext: {
+        viewport: { width: 1024, height: 768 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 2,
+      },
+    });
+
+    try {
+      await setScreenZoom(studentPage, 0.75);
+      const geometry = () => studentPage.evaluate(() => {
+        const viewport = window.visualViewport!;
+        const footer = document.querySelector('.sat-exam-footer')!.getBoundingClientRect();
+        const shell = document.querySelector('[data-sat-exam-viewport]')!.getBoundingClientRect();
+        const passage = document.querySelector('[data-sat-annotation-region="stimulus"]')!.getBoundingClientRect();
+        return {
+          scale: viewport.scale,
+          offsetLeft: viewport.offsetLeft,
+          offsetTop: viewport.offsetTop,
+          leftGap: footer.left - viewport.offsetLeft,
+          rightGap: viewport.offsetLeft + viewport.width - footer.right,
+          bottomGap: viewport.offsetTop + viewport.height - footer.bottom,
+          footerHeight: footer.height * viewport.scale,
+          passageWidth: passage.width * viewport.scale,
+          shellHeight: shell.height,
+        };
+      });
+      const baseline = await geometry();
+      const cdp = await studentContext.newCDPSession(studentPage);
+      await cdp.send('Input.synthesizePinchGesture', {
+        x: 260, y: 325, scaleFactor: 1.75, gestureSourceType: 'touch',
+      });
+
+      await expect.poll(async () => (await geometry()).scale).toBeGreaterThan(1.5);
+      await expect.poll(async () => Math.abs((await geometry()).bottomGap)).toBeLessThan(1);
+      const pinched = await geometry();
+      await cdp.send('Input.synthesizePinchGesture', {
+        x: 260, y: 325, scaleFactor: 1.25, gestureSourceType: 'touch',
+      });
+      await expect.poll(async () => (await geometry()).offsetLeft).toBeGreaterThan(pinched.offsetLeft);
+      await expect.poll(async () => Math.abs((await geometry()).leftGap)).toBeLessThan(1);
+      const zoomed = await geometry();
+      expect(zoomed.offsetLeft).toBeGreaterThan(0);
+      expect(zoomed.offsetTop).toBeGreaterThan(0);
+      expect(Math.abs(zoomed.leftGap)).toBeLessThan(1);
+      expect(Math.abs(zoomed.rightGap)).toBeLessThan(1);
+      expect(zoomed.footerHeight).toBeCloseTo(baseline.footerHeight, 0);
+      expect(zoomed.passageWidth).toBeGreaterThan(baseline.passageWidth * 1.5);
+      expect(zoomed.shellHeight).toBeCloseTo(baseline.shellHeight, 0);
+
+      const tapVisible = async (control: Locator) => {
+        const point = await control.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const viewport = window.visualViewport!;
+          return {
+            x: x + width / 2 - viewport.offsetLeft,
+            y: y + height / 2 - viewport.offsetTop,
+          };
+        });
+        await studentPage.touchscreen.tap(point.x, point.y);
+      };
+      await tapVisible(studentPage.getByRole('button', { name: /open question navigator/i }));
+      const navigator = studentPage.locator('[data-sat-navigator-presentation]');
+      await expect(navigator).toBeVisible();
+      await tapVisible(navigator.getByRole('button', { name: /^Question 2,/ }));
+      await expect(studentPage.getByRole('button', { name: /open question navigator. Question 2 of/i })).toBeVisible();
+      await tapVisible(studentPage.getByRole('button', { name: 'Previous question' }));
+      await expect(studentPage.getByRole('button', { name: /open question navigator. Question 1 of/i })).toBeVisible();
+
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+      await expect.poll(async () => (await geometry()).scale).toBe(1);
+      await expect.poll(async () => (await geometry()).footerHeight).toBeCloseTo(baseline.footerHeight, 0);
+    } finally {
+      await studentContext.close();
+    }
+  });
+
   test('keeps owned selection handles and loupe aligned from 50% through 150%', async ({
     page,
     browserName,

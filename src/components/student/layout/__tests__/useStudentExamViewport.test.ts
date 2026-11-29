@@ -90,6 +90,27 @@ describe('useStudentExamViewport', () => {
     expect(result.current.visualViewportHeight).toBe(1024);
   });
 
+  it('keeps the layout height through pinch zoom and measures keyboard occlusion at that scale', () => {
+    installVisualViewport(512);
+    const viewport = visualViewportMock!;
+    viewport.scale = 2;
+    const { result } = renderHook(() => useStudentExamViewport(true, { preserveLayoutOnPinch: true }));
+    expect(result.current.stableExamHeight).toBe(1024);
+    expect(result.current.visualViewportHeight).toBe(512);
+
+    act(() => {
+      focusEditable();
+    });
+    expect(result.current.keyboardOpen).toBe(false);
+
+    act(() => {
+      viewport.height = 320;
+      viewport.dispatchResize();
+    });
+    expect(result.current.keyboardOpen).toBe(true);
+    expect(result.current.stableExamHeight).toBe(1024);
+  });
+
   it('detects a software keyboard from a focused editable and a meaningful shrink', () => {
     installVisualViewport(1024);
     const { result } = renderHook(() => useStudentExamViewport(true));

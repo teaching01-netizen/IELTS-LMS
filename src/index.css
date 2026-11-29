@@ -2316,6 +2316,21 @@ button:not(:disabled):active > .sat-annotation-press {
   padding-bottom: calc(0.5rem + var(--student-safe-bottom));
 }
 
+.sat-exam-footer-row,
+.sat-exam-navigator-anchor {
+  transform: var(--sat-pinch-footer-transform, none);
+  transform-origin: left bottom;
+}
+
+.sat-exam-footer-row {
+  /* Keep the controls above the question pane while preserving the grid row. */
+  z-index: 1;
+}
+
+.sat-exam-navigator-anchor {
+  bottom: calc((86px + var(--student-safe-bottom)) * var(--sat-pinch-inverse-scale, 1));
+}
+
 @media (max-width: 1023px) {
   .sat-exam-topbar > div,
   .sat-exam-footer > div {

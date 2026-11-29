@@ -573,6 +573,7 @@ function SatExamShellContent(props: SatExamShellProps) {
     <SatContrastContext.Provider value={props.readingPreferences.contrastMode ?? 'default'}>
     <SatExamZoomPlane
       portalOverlays
+      pinFooterOnPinch
       scale={screenZoom}
       height={props.examHeight}
       contrastMode={props.readingPreferences.contrastMode ?? 'default'}
@@ -675,7 +676,7 @@ function SatExamShellContent(props: SatExamShellProps) {
           this shared plane for rendering. */}
       <main
         ref={referenceBodyRef}
-        className="relative row-start-3 grid min-h-0 min-w-0 overflow-hidden bg-[var(--sat-body-bg)]"
+        className="relative isolate row-start-3 grid min-h-0 min-w-0 overflow-hidden bg-[var(--sat-body-bg)]"
         style={{ gridTemplateColumns: referenceVisible && !referenceOverlaysQuestion ? `minmax(0, 1fr) clamp(${320 / screenZoom}px, 36%, ${420 / screenZoom}px)` : 'minmax(0, 1fr)' }}
         id="sat-question-content"
         data-sat-question-presentation="instant"
@@ -841,7 +842,7 @@ function SatExamShellContent(props: SatExamShellProps) {
         </div>
       </main>
 
-      <div className="row-start-5 min-w-0">
+      <div className="sat-exam-footer-row row-start-5 min-w-0">
       <SatExamFooter
         candidateName={props.candidateName}
         questionIndex={props.questionIndex}

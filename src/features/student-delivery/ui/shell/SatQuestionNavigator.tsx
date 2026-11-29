@@ -209,7 +209,7 @@ export function SatQuestionNavigator(props: SatQuestionNavigatorProps) {
   return (
     <SatExamOverlayPortal>
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(86px+var(--student-safe-bottom))] z-[80] flex justify-center px-2 sm:px-4"
+      className="sat-exam-navigator-anchor pointer-events-none fixed inset-x-0 z-[80] flex justify-center px-2 sm:px-4"
       data-sat-navigator-anchor="footer"
     >
       <AnimatePresence initial={false}>
