@@ -694,4 +694,166 @@ test.describe("SAT Create room handoff", () => {
     await expect(page.getByRole("button", { name: "Create room", exact: true })).toHaveCount(0);
   });
 
+  test("walks workbook import, undo restoration, and module question import feedback states", async ({ page }) => {
+    const recording = await installTransport(page, {
+      readyDraft: true,
+      releaseWorkflow: true,
+    });
+
+    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-template`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        body: Buffer.from("xlsx-template"),
+      });
+    });
+
+    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-preview`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-csrf-token": "csrf-e2e-token" },
+        body: JSON.stringify({
+          success: true,
+          data: {
+            importId: "imp-e2e-1",
+            templateVersion: "1",
+            rowCount: 1,
+            questionCount: 1,
+            valid: true,
+            assets: [],
+            targetModuleKeys: ["rw-1"],
+            detected: [
+              {
+                moduleKey: "rw-1",
+                sectionKey: "reading-writing",
+                label: "Reading & Writing · Module 1",
+                questionCount: 1,
+                expectedCount: 27,
+                ready: true,
+              },
+            ],
+            modules: [
+              {
+                moduleKey: "rw-1",
+                sectionKey: "reading-writing",
+                questions: [QUESTION_DETAIL.question],
+              },
+            ],
+            issues: [],
+          },
+        }),
+      });
+    });
+
+    let undoAvailable = false;
+    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-commit`, async (route) => {
+      undoAvailable = true;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-csrf-token": "csrf-e2e-token" },
+        body: JSON.stringify({
+          success: true,
+          data: {
+            shell: { ...READY_SHELL, versionRevision: 2 },
+            undo: { importId: "imp-e2e-1", available: true },
+          },
+        }),
+      });
+    });
+
+    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-undo`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-csrf-token": "csrf-e2e-token" },
+        body: JSON.stringify({
+          success: true,
+          data: { importId: "imp-e2e-1", available: undoAvailable },
+        }),
+      });
+    });
+
+    await page.route("**/api/v1/assessment-authoring/exams/*/sat-workbook-imports/*/undo", async (route) => {
+      undoAvailable = false;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-csrf-token": "csrf-e2e-token" },
+        body: JSON.stringify({
+          success: true,
+          data: { ...READY_SHELL, versionRevision: 3 },
+        }),
+      });
+    });
+
+    await page.route("**/api/v1/assessment-authoring/modules/mod-1/questions/batch", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-csrf-token": "csrf-e2e-token" },
+        body: JSON.stringify({
+          success: true,
+          data: {
+            createdQuestionIds: ["eq-1"],
+            questions: [READY_SHELL.sections[0]!.modules[0]!.questions[0]!],
+          },
+        }),
+      });
+    });
+
+    await page.goto(`/sat/exams/${EXAM_ID}`);
+    await expect(page.getByRole("heading", { name: "Digital SAT" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Import Excel workbook/ }).click();
+    const workbookDialog = page.getByRole("dialog", { name: "Import SAT from Excel" });
+    await expect(workbookDialog).toBeVisible();
+
+    await workbookDialog.getByRole("button", { name: "Download SAT Excel template" }).click();
+    await expect(workbookDialog.getByText(/Template downloaded/)).toBeVisible();
+
+    await workbookDialog.getByLabel("Choose SAT Excel workbook").setInputFiles({
+      name: "sat.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: Buffer.from("xlsx"),
+    });
+    await expect(workbookDialog.getByText("Workbook checked · ready to import")).toBeVisible();
+    await expect(workbookDialog.getByText("Module checked and ready to import")).toBeVisible();
+    await workbookDialog.getByRole("button", { name: /Import 1 question|Replace module with 1 question/ }).click();
+    await expect(workbookDialog).toBeHidden();
+
+    const importBanner = page.getByTestId("workbook-import-banner");
+    await expect(importBanner).toContainText("Imported 1 question from Excel");
+    await expect(importBanner).toContainText("All ready");
+    await expectNoSeriousAxeViolations(page, "SAT workbook import success banner");
+
+    await importBanner.getByRole("button", { name: "Undo import" }).click();
+    await expect(importBanner).toHaveAttribute("data-banner-state", "restored");
+    await expect(importBanner).toContainText("Restored previous draft (1 question) — Excel import undone");
+    await importBanner.getByRole("button", { name: "Dismiss import summary" }).click();
+    await expect(importBanner).toBeHidden();
+
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Add questions to this module/ }).click();
+    const questionDialog = page.getByRole("dialog", { name: "Paste or import SAT questions" });
+    await expect(questionDialog.getByRole("heading", { name: "Import questions into Reading & Writing · Module 1" })).toBeVisible();
+    await questionDialog
+      .getByLabel("Question import data")
+      .fill(
+        "Prompt\tA\tB\tC\tD\tCorrect\tDomain\tSkill\tDifficulty\nWhat is the main claim?\tA1\tB1\tC1\tD1\tA\t\t\tmedium\n"
+      );
+    await expect(questionDialog.getByRole("list", { name: "Ready questions preview" })).toContainText("What is the main claim?");
+    await expect(questionDialog.getByRole("list", { name: "Ready questions preview" })).toContainText("Key A");
+    await questionDialog.getByRole("button", { name: "Import 1 valid question" }).click();
+    await expect(questionDialog).toBeHidden();
+
+    const activityBanner = page.getByTestId("authoring-activity-banner");
+    await expect(activityBanner).toContainText("Imported 1 question into Reading & Writing · Module 1.");
+    await activityBanner.getByRole("button", { name: "Dismiss" }).click();
+    await expect(activityBanner).toBeHidden();
+    expect(recording.pageErrors).toEqual([]);
+  });
+
 });
