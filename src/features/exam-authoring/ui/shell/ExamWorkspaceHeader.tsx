@@ -1,7 +1,17 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { spineMotion } from "@/src/shared/motion";
-import { AlertTriangle, ArrowLeft, CalendarPlus, Download, Eye, FileUp, LoaderCircle, MoreHorizontal, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarPlus,
+  Download,
+  Eye,
+  FileUp,
+  LoaderCircle,
+  MoreHorizontal,
+  Settings2,
+} from "lucide-react";
 import { SatWorkspaceSwitcher } from "@/src/products/sat/ui/SatWorkspaceNav";
 import { SatMenu, type SatMenuItem } from "@/src/products/sat/ui/Menu";
 import { SatStatusPill } from "@/src/products/sat/ui/SatPage";
@@ -86,10 +96,27 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
   const indicatorId = useId();
   const reduceMotion = useReducedMotion();
   const {
-    examTitle, lifecycle, activeTab, pendingTab = null, showResponses, onSelectTab, onBack, saveSlot, collaborationSlot,
-    onPreview, previewDisabled, onDownloadExample, downloadExampleBusy = false, onCreateSession, onCreateSessionRef, onQuickSettings,
-    issueCount = 0, onOpenIssues,
-    importItems, menuItems, contextLine,
+    examTitle,
+    lifecycle,
+    activeTab,
+    pendingTab = null,
+    showResponses,
+    onSelectTab,
+    onBack,
+    saveSlot,
+    collaborationSlot,
+    onPreview,
+    previewDisabled,
+    onDownloadExample,
+    downloadExampleBusy = false,
+    onCreateSession,
+    onCreateSessionRef,
+    onQuickSettings,
+    issueCount = 0,
+    onOpenIssues,
+    importItems,
+    menuItems,
+    contextLine,
   } = props;
   // One primary action: Create room. Staff never publish; the server captures
   // the latest saved exam when a room is created.
@@ -99,21 +126,49 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
   // Quick settings lives in the overflow menu so the header keeps to primary actions.
   const overflowItems: SatMenuItem[] = [
     ...(menuItems ?? []),
-    ...(onQuickSettings ? [{ id: "quick-settings", label: "Quick settings", icon: Settings2, separatorBefore: true, onSelect: onQuickSettings }] : []),
+    ...(onQuickSettings
+      ? [
+          {
+            id: "quick-settings",
+            label: "Quick settings",
+            icon: Settings2,
+            separatorBefore: true,
+            onSelect: onQuickSettings,
+          },
+        ]
+      : []),
   ];
   return (
-    <header style={{ viewTransitionName: "sat-exam-header" }} className="exam-workspace-header sticky top-0 z-40 shrink-0 border-b border-[var(--sat-staff-border-header)] bg-[var(--sat-staff-surface-solid-fallback,#fff)]" data-testid="exam-workspace-header">
+    <header
+      style={{ viewTransitionName: "sat-exam-header" }}
+      className="exam-workspace-header sticky top-0 z-40 shrink-0 border-b border-[var(--sat-staff-border-header)] bg-[var(--sat-staff-surface-solid-fallback,#fff)]"
+      data-testid="exam-workspace-header"
+    >
       <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-1 pt-2 sm:px-6">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-1">
           <nav aria-label="Breadcrumb" className="sat-breadcrumbs shrink-0">
             <ol className="flex items-center gap-0.5">
-              <li className="flex items-center"><SatWorkspaceSwitcher /></li>
-              <li aria-hidden="true" className="hidden px-0.5 text-[var(--sat-staff-text-tertiary,#6e6e73)] sm:block">/</li>
+              <li className="flex items-center">
+                <SatWorkspaceSwitcher />
+              </li>
+              <li
+                aria-hidden="true"
+                className="hidden px-0.5 text-[var(--sat-staff-text-tertiary,#6e6e73)] sm:block"
+              >
+                /
+              </li>
               <li className="flex items-center">
                 <a
                   href="/sat/exams"
                   onClick={(event) => {
-                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if (
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
                     event.preventDefault();
                     onBack();
                   }}
@@ -124,11 +179,18 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
                   <span className="hidden sm:inline">Exams</span>
                 </a>
               </li>
-              <li aria-hidden="true" className="hidden px-0.5 text-[var(--sat-staff-text-tertiary,#6e6e73)] sm:block">/</li>
+              <li
+                aria-hidden="true"
+                className="hidden px-0.5 text-[var(--sat-staff-text-tertiary,#6e6e73)] sm:block"
+              >
+                /
+              </li>
             </ol>
           </nav>
           <div className="min-w-0 flex-1 pl-1">
-            <h1 className="truncate text-[18px] font-semibold leading-6 tracking-[-0.015em] text-[var(--sat-staff-text-primary,#1d1d1f)]">{examTitle}</h1>
+            <h1 className="truncate text-[18px] font-semibold leading-6 tracking-[-0.015em] text-[var(--sat-staff-text-primary,#1d1d1f)]">
+              {examTitle}
+            </h1>
             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]">
               <span title={lifecycle.detail ?? undefined} data-testid="exam-lifecycle">
                 <SatStatusPill tone={lifecycle.tone}>{lifecycle.label}</SatStatusPill>
@@ -138,7 +200,11 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
           </div>
         </div>
         {collaborationSlot ? <div className="shrink-0">{collaborationSlot}</div> : null}
-        {saveSlot ? <div className="shrink-0" data-testid="exam-save-status">{saveSlot}</div> : null}
+        {saveSlot ? (
+          <div className="shrink-0" data-testid="exam-save-status">
+            {saveSlot}
+          </div>
+        ) : null}
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0">
           {onOpenIssues && issueCount > 0 ? (
             <button
@@ -168,7 +234,13 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
             />
           ) : null}
           {onPreview ? (
-            <button type="button" onClick={onPreview} disabled={previewDisabled} aria-label="Preview exam" className={QUIET}>
+            <button
+              type="button"
+              onClick={onPreview}
+              disabled={previewDisabled}
+              aria-label="Preview exam"
+              className={QUIET}
+            >
               <Eye size={16} aria-hidden="true" />
               <span className="hidden lg:inline">Preview</span>
             </button>
@@ -184,21 +256,38 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
               className={QUIET}
             >
               {downloadExampleBusy ? (
-                <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
               ) : (
                 <Download size={16} aria-hidden="true" />
               )}
-              <span className="hidden lg:inline">{downloadExampleBusy ? "Preparing…" : "Example PDF"}</span>
+              <span className="hidden lg:inline">
+                {downloadExampleBusy ? "Preparing…" : "Example PDF"}
+              </span>
             </button>
           ) : null}
           {onCreateSession ? (
-            <button ref={onCreateSessionRef} type="button" onClick={onCreateSession} className={PRIMARY}>
+            <button
+              ref={onCreateSessionRef}
+              type="button"
+              onClick={onCreateSession}
+              className={PRIMARY}
+            >
               <CalendarPlus size={16} aria-hidden="true" />
               Create room
             </button>
           ) : null}
           {overflowItems.length > 0 ? (
-            <SatMenu compact label="More exam actions" icon={MoreHorizontal} align="end" items={overflowItems} />
+            <SatMenu
+              compact
+              label="More exam actions"
+              icon={MoreHorizontal}
+              align="end"
+              items={overflowItems}
+            />
           ) : null}
         </div>
       </div>
@@ -221,7 +310,13 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
                   {highlighted && reduceMotion ? (
                     <span aria-hidden="true" className="sat-tab-indicator" />
                   ) : highlighted ? (
-                    <motion.span initial={false} layoutId={indicatorId} transition={spineMotion.selection} aria-hidden="true" className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--sat-staff-accent,#0071e3)]" />
+                    <motion.span
+                      initial={false}
+                      layoutId={indicatorId}
+                      transition={spineMotion.selection}
+                      aria-hidden="true"
+                      className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--sat-staff-accent,#0071e3)]"
+                    />
                   ) : null}
                 </button>
               </li>
@@ -229,7 +324,9 @@ export function ExamWorkspaceHeader(props: ExamWorkspaceHeaderProps) {
           })}
         </ul>
       </nav>
-      <span role="status" className="sr-only">{pendingTab ? `Opening ${TAB_LABEL[pendingTab]}…` : ""}</span>
+      <span role="status" className="sr-only">
+        {pendingTab ? `Opening ${TAB_LABEL[pendingTab]}…` : ""}
+      </span>
     </header>
   );
 }

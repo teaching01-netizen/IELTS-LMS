@@ -22,7 +22,15 @@ const maxWorkbookBytes = 2 * 1024 * 1024;
  * it repeats the one consequence that is not visible in the entry list — the
  * modules this file does not mention lose their words too.
  */
-export function WordVaultImportSheet({ open, examId, onClose, onSaved, publishedVersions = [], hasDraft = true, preferPublished = false }: {
+export function WordVaultImportSheet({
+  open,
+  examId,
+  onClose,
+  onSaved,
+  publishedVersions = [],
+  hasDraft = true,
+  preferPublished = false,
+}: {
   open: boolean;
   examId: string;
   onClose: () => void;
@@ -46,7 +54,7 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
   const [dragging, setDragging] = useState(false);
   const [needsCheck, setNeedsCheck] = useState(false);
   const [versionId, setVersionId] = useState(() =>
-    preferPublished || !hasDraft ? publishedVersions[0]?.id ?? "" : ""
+    preferPublished || !hasDraft ? (publishedVersions[0]?.id ?? "") : ""
   );
   const version = publishedVersions.find((item) => item.id === versionId);
   const target = version ? `Version ${version.number}` : "the draft";
@@ -55,8 +63,12 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
   const valid = preview !== null && preview.issues.length === 0 && (replacing || count > 0);
   const closeDisabled = busy !== null || downloading;
 
-  useEffect(() => { if (preview) heading.current?.focus(); }, [preview]);
-  useEffect(() => { if (error) errorElement.current?.focus(); }, [error]);
+  useEffect(() => {
+    if (preview) heading.current?.focus();
+  }, [preview]);
+  useEffect(() => {
+    if (error) errorElement.current?.focus();
+  }, [error]);
 
   async function inspect(selected: File) {
     if (active.current) return;
@@ -112,7 +124,8 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
       operation.current ??= crypto.randomUUID();
       const receipt = await wordVaultApi.commit(examId, file, preview, operation.current);
       if (version) {
-        if (receipt.draftUpdated !== undefined) onSaved(receipt.count, version, receipt.draftUpdated);
+        if (receipt.draftUpdated !== undefined)
+          onSaved(receipt.count, version, receipt.draftUpdated);
         else onSaved(receipt.count, version);
       } else {
         onSaved(receipt.count);
@@ -122,7 +135,9 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
         setNeedsCheck(true);
         setError("The selected version or its vocabulary changed. Check the workbook again.");
       } else {
-        setError(cause instanceof Error ? cause.message : "Couldn’t import the workbook. Try again.");
+        setError(
+          cause instanceof Error ? cause.message : "Couldn’t import the workbook. Try again."
+        );
       }
     } finally {
       active.current = false;
@@ -132,16 +147,23 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
 
   return (
     <AuthoringDialog
-      open={open} title="Import Vocabulary Excel"
+      open={open}
+      title="Import Vocabulary Excel"
       description="Upload vocabulary for the selected exam version."
       showHeader={false}
-      onClose={onClose} closeDisabled={closeDisabled}
+      onClose={onClose}
+      closeDisabled={closeDisabled}
       contentClassName={`flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-[24px] p-0 ${preview ? "max-w-[860px]" : "max-w-[540px]"}`}
     >
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-au-separator px-5 py-4 sm:px-6">
         <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-slate-950">Import Vocabulary Excel</h2>
-          <p className="mt-1 text-sm leading-5 text-slate-600">Add words to Reading &amp; Writing questions in {target}. You can skip questions or modules.</p>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-slate-950">
+            Import Vocabulary Excel
+          </h2>
+          <p className="mt-1 text-sm leading-5 text-slate-600">
+            Add words to Reading &amp; Writing questions in {target}. You can skip questions or
+            modules.
+          </p>
         </div>
         <button
           type="button"
@@ -157,7 +179,10 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
       <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain bg-au-surface px-5 pb-5 pt-4 sm:px-6">
         {publishedVersions.length ? (
           <div>
-            <label htmlFor="word-vault-version" className="block text-sm font-medium text-slate-950">
+            <label
+              htmlFor="word-vault-version"
+              className="block text-sm font-medium text-slate-950"
+            >
               Exam version
               <select
                 id="word-vault-version"
@@ -176,16 +201,27 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 className="mt-1 block min-h-11 w-full rounded-xl border border-au-separator bg-au-surface px-3"
               >
                 {hasDraft ? <option value="">Editable draft</option> : null}
-                {publishedVersions.map((item) => <option key={item.id} value={item.id}>Published version {item.number}</option>)}
+                {publishedVersions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    Published version {item.number}
+                  </option>
+                ))}
               </select>
             </label>
-            <span id="word-vault-version-hint" className="mt-1 block text-xs font-normal text-slate-600">
-              {version ? "Updates student PDFs for this version." : "Draft vocabulary appears after the exam is published."}
+            <span
+              id="word-vault-version-hint"
+              className="mt-1 block text-xs font-normal text-slate-600"
+            >
+              {version
+                ? "Updates student PDFs for this version."
+                : "Draft vocabulary appears after the exam is published."}
             </span>
           </div>
         ) : null}
         <button
-          data-dialog-initial-focus={!publishedVersions.length || undefined} type="button" aria-disabled={busy !== null}
+          data-dialog-initial-focus={!publishedVersions.length || undefined}
+          type="button"
+          aria-disabled={busy !== null}
           aria-describedby="word-vault-file-hint"
           className={`flex w-full flex-col items-center gap-3 rounded-2xl border border-dashed px-5 py-6 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-au-accent aria-disabled:opacity-60 ${
             dragging
@@ -196,8 +232,13 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                   ? "border-amber-500/45 bg-au-warning-tint/35 hover:border-amber-500/60"
                   : "border-au-separator bg-au-fill hover:border-au-accent/40 hover:bg-au-accent-tint/50"
           }`}
-          onClick={() => { if (!active.current) input.current?.click(); }}
-          onDragOver={(event) => { event.preventDefault(); if (!active.current) setDragging(true); }}
+          onClick={() => {
+            if (!active.current) input.current?.click();
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!active.current) setDragging(true);
+          }}
           onDragLeave={() => setDragging(false)}
           onDrop={(event) => {
             event.preventDefault();
@@ -228,15 +269,24 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
               <UploadCloud size={20} />
             )}
           </span>
-          <span className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}>
+          <span
+            className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}
+          >
             {file ? "Upload another workbook" : "Upload workbook"}
           </span>
-          <span id="word-vault-file-hint" className={`max-w-full break-words text-xs leading-5 ${file && valid && !needsCheck ? "font-medium text-au-success-text" : "text-slate-600"}`}>
+          <span
+            id="word-vault-file-hint"
+            className={`max-w-full break-words text-xs leading-5 ${file && valid && !needsCheck ? "font-medium text-au-success-text" : "text-slate-600"}`}
+          >
             {file ? file.name : ".xlsx up to 2 MB · drag and drop works too"}
           </span>
         </button>
         <input
-          ref={input} type="file" className="sr-only" tabIndex={-1} aria-label="Choose vocabulary workbook"
+          ref={input}
+          type="file"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Choose vocabulary workbook"
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(event) => {
             const selected = event.currentTarget.files?.[0];
@@ -246,9 +296,19 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
         />
         {!preview ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-au-fill px-4 py-3">
-            <p className="text-xs leading-5 text-slate-600">New here? The template includes the full guide and a copyable AI prompt.</p>
+            <p className="text-xs leading-5 text-slate-600">
+              New here? The template includes the full guide and a copyable AI prompt.
+            </p>
             <SatButton variant="secondary" disabled={downloading} onClick={() => void download()}>
-              {downloading ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}{" "}
+              {downloading ? (
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Download size={16} aria-hidden="true" />
+              )}{" "}
               {downloading ? "Downloading…" : "Download vocabulary template"}
             </SatButton>
             {downloaded ? (
@@ -257,34 +317,78 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 Template downloaded — fill in your vocabulary rows and upload above.
               </p>
             ) : null}
-            {downloadError ? <p className="w-full text-sm text-au-danger-text" role="alert">{downloadError}</p> : null}
+            {downloadError ? (
+              <p className="w-full text-sm text-au-danger-text" role="alert">
+                {downloadError}
+              </p>
+            ) : null}
           </div>
         ) : null}
-        <p role="status" className={busy ? "flex items-center gap-2 rounded-2xl bg-au-accent-tint px-3.5 py-2.5 text-xs font-medium text-slate-800" : "sr-only"}>
-          {busy ? <LoaderCircle size={14} className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none" aria-hidden="true" /> : null}
+        <p
+          role="status"
+          className={
+            busy
+              ? "flex items-center gap-2 rounded-2xl bg-au-accent-tint px-3.5 py-2.5 text-xs font-medium text-slate-800"
+              : "sr-only"
+          }
+        >
+          {busy ? (
+            <LoaderCircle
+              size={14}
+              className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : null}
           {busy === "check" ? "Checking vocabulary…" : busy === "save" ? "Saving vocabulary…" : ""}
         </p>
-        {error ? <p ref={errorElement} tabIndex={-1} role="alert" className="rounded-2xl bg-au-danger-tint p-3 text-sm leading-5 text-au-danger-text">{error}</p> : null}
-        {needsCheck && file ? <SatButton variant="secondary" onClick={() => void inspect(file)}>Check again</SatButton> : null}
+        {error ? (
+          <p
+            ref={errorElement}
+            tabIndex={-1}
+            role="alert"
+            className="rounded-2xl bg-au-danger-tint p-3 text-sm leading-5 text-au-danger-text"
+          >
+            {error}
+          </p>
+        ) : null}
+        {needsCheck && file ? (
+          <SatButton variant="secondary" onClick={() => void inspect(file)}>
+            Check again
+          </SatButton>
+        ) : null}
         {preview ? (
           <section aria-labelledby="word-vault-review">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 ref={heading} id="word-vault-review" tabIndex={-1} className="text-[15px] font-semibold text-slate-950">
+              <h3
+                ref={heading}
+                id="word-vault-review"
+                tabIndex={-1}
+                className="text-[15px] font-semibold text-slate-950"
+              >
                 {preview.issues.length ? "Workbook needs attention" : "Review vocabulary"}
               </h3>
               {!preview.issues.length ? (
                 <p className="text-xs tabular-nums text-slate-600">
-                  {words(preview.before)} in {target} now · <strong className="text-slate-900">{words(count)}</strong> after import
+                  {words(preview.before)} in {target} now ·{" "}
+                  <strong className="text-slate-900">{words(count)}</strong> after import
                 </p>
               ) : null}
             </div>
             {preview.issues.length ? (
               <>
-                <p className="mt-1 text-sm leading-5 text-slate-600">Fix the cells in Excel and upload the corrected workbook.</p>
+                <p className="mt-1 text-sm leading-5 text-slate-600">
+                  Fix the cells in Excel and upload the corrected workbook.
+                </p>
                 <ul className="mt-2 space-y-2">
                   {preview.issues.map(({ row, column, message }, index) => (
-                    <li key={index} className="rounded-2xl bg-au-warning-tint px-3 py-2.5 text-sm leading-5 text-au-warning-text">
-                      <strong className="tabular-nums">Vocabulary · {column}{row}</strong>
+                    <li
+                      key={index}
+                      className="rounded-2xl bg-au-warning-tint px-3 py-2.5 text-sm leading-5 text-au-warning-text"
+                    >
+                      <strong className="tabular-nums">
+                        Vocabulary · {column}
+                        {row}
+                      </strong>
                       <span className="mt-1 block text-xs leading-5">{message}</span>
                     </li>
                   ))}
@@ -293,7 +397,9 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
             ) : (
               <>
                 {!valid ? (
-                  <p className="mt-1 text-sm text-slate-600">Add at least one vocabulary entry and upload again.</p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Add at least one vocabulary entry and upload again.
+                  </p>
                 ) : (
                   <div className="mt-2.5 flex items-center gap-2 rounded-2xl bg-au-success-tint px-3 py-2 text-xs font-medium text-au-success-text">
                     <CheckCircle2 size={15} aria-hidden="true" />
@@ -305,8 +411,14 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 {preview.impact.length ? (
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {preview.impact.map(({ module, before, after }) => (
-                      <li key={module} className="rounded-full bg-au-fill px-3 py-1 text-xs text-slate-700">
-                        {module} · <span className="tabular-nums">{before} → {after}</span>
+                      <li
+                        key={module}
+                        className="rounded-full bg-au-fill px-3 py-1 text-xs text-slate-700"
+                      >
+                        {module} ·{" "}
+                        <span className="tabular-nums">
+                          {before} → {after}
+                        </span>
                         {after === 0 ? " · removed" : ""}
                       </li>
                     ))}
@@ -314,12 +426,22 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 ) : null}
                 <ul className="mt-3 divide-y divide-au-separator overflow-hidden rounded-2xl border border-au-separator">
                   {preview.entries.map((entry, index) => (
-                    <li key={index} className="grid gap-2 p-3 text-sm [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] sm:items-start sm:gap-3">
+                    <li
+                      key={index}
+                      className="grid gap-2 p-3 text-sm [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] sm:items-start sm:gap-3"
+                    >
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-950">{entry.word}</p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">{entry.module} · Question {entry.question}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {entry.module} · Question {entry.question}
+                        </p>
                       </div>
-                      <p lang="th" className="w-fit max-w-full rounded-lg bg-au-fill px-2 py-0.5 text-[13px] leading-6">{entry.thai}</p>
+                      <p
+                        lang="th"
+                        className="w-fit max-w-full rounded-lg bg-au-fill px-2 py-0.5 text-[13px] leading-6"
+                      >
+                        {entry.thai}
+                      </p>
                       <div className="min-w-0 text-xs leading-5 text-slate-600">
                         <p className="text-slate-800">{entry.definition}</p>
                         <p className="mt-0.5">{entry.example}</p>
@@ -341,7 +463,9 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 : replacing
                   ? `Replaces all ${words(preview.before)} in ${version ? target : "this draft"}, including modules this file does not mention.`
                   : `${words(count)} will be added to ${target}.`}
-              {version ? " Students who took this version will get the update on their next PDF download." : ""}
+              {version
+                ? " Students who took this version will get the update on their next PDF download."
+                : ""}
             </p>
             <div className="ml-auto flex items-center gap-2">
               <button
@@ -358,8 +482,20 @@ export function WordVaultImportSheet({ open, examId, onClose, onSaved, published
                 onClick={() => void commit()}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full bg-au-accent px-5 text-sm font-semibold text-white hover:bg-au-accent-hover active:bg-au-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
               >
-                {busy === "save" ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
-                {count === 0 ? version ? "Remove all words" : "Remove all draft words" : replacing ? "Replace Word Vault" : `Import ${words(count)}`}
+                {busy === "save" ? (
+                  <LoaderCircle
+                    size={15}
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {count === 0
+                  ? version
+                    ? "Remove all words"
+                    : "Remove all draft words"
+                  : replacing
+                    ? "Replace Word Vault"
+                    : `Import ${words(count)}`}
               </button>
             </div>
           </div>

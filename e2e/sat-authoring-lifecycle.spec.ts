@@ -69,7 +69,13 @@ const RELEASE_METADATA = {
   currentPublishedVersion: null,
   workingDraft: null,
   summary: { candidateDurationSeconds: 0, authoredQuestionCount: 0, deliveredQuestionCount: 0 },
-  access: { totalLinks: 0, liveLinks: 0, upcomingLinks: 0, linksOnCurrentRelease: 0, liveLinksOnPreviousReleases: 0 },
+  access: {
+    totalLinks: 0,
+    liveLinks: 0,
+    upcomingLinks: 0,
+    linksOnCurrentRelease: 0,
+    liveLinksOnPreviousReleases: 0,
+  },
 };
 
 const READY_SHELL = {
@@ -140,18 +146,33 @@ const QUESTION_DETAIL = {
     stimulus: { version: 1, nodes: [] },
     prompt: {
       version: 1,
-      nodes: [{ type: "paragraph", id: "prompt-1", text: "Which choice best states the main idea of the text?" }],
+      nodes: [
+        {
+          type: "paragraph",
+          id: "prompt-1",
+          text: "Which choice best states the main idea of the text?",
+        },
+      ],
     },
     answer: {
       kind: "single_choice",
       options: ["A", "B", "C", "D"].map((option) => ({
         id: option,
-        content: { version: 1, nodes: [{ type: "paragraph", id: `option-${option}`, text: `Choice ${option}` }] },
+        content: {
+          version: 1,
+          nodes: [{ type: "paragraph", id: `option-${option}`, text: `Choice ${option}` }],
+        },
       })),
       correctOptionId: "A",
     },
     rationale: { version: 1, nodes: [] },
-    metadata: { sectionKey: "reading-writing", domain: null, skill: null, difficulty: "medium", tags: [] },
+    metadata: {
+      sectionKey: "reading-writing",
+      domain: null,
+      skill: null,
+      difficulty: "medium",
+      tags: [],
+    },
     accessibility: { longDescription: null },
   },
 };
@@ -217,12 +238,14 @@ async function installTransport(
     versionNumber: number;
     publishScope: string;
     publishedAt: string;
-  } | null = options.initiallyPublished ? {
-    id: "published-v1",
-    versionNumber: 1,
-    publishScope: "full",
-    publishedAt: "2026-10-10T04:00:00.000Z",
-  } : null;
+  } | null = options.initiallyPublished
+    ? {
+        id: "published-v1",
+        versionNumber: 1,
+        publishScope: "full",
+        publishedAt: "2026-10-10T04:00:00.000Z",
+      }
+    : null;
   let createdLink: Record<string, unknown> | null = null;
   let publishFailureSpent = false;
   let concurrentPublishSpent = false;
@@ -232,7 +255,10 @@ async function installTransport(
     if (message.type() === "error") {
       // Chromium reports the intentionally mocked co-edit 503 as a generic
       // resource error with no request URL; application errors stay fatal.
-      if (message.text() === "Failed to load resource: the server responded with a status of 503 (Service Unavailable)") {
+      if (
+        message.text() ===
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+      ) {
         return;
       }
       recording.consoleErrors.push(message.text());
@@ -268,16 +294,33 @@ async function installTransport(
           preset: "standard_sat",
           config: {
             sections: {
-              "reading-writing": { module1Minutes: 32, module2LowerMinutes: 32, module2HigherMinutes: 32, breakAfterMinutes: 10, minimumCorrectForHigher: 13 },
-              math: { module1Minutes: 35, module2LowerMinutes: 35, module2HigherMinutes: 35, breakAfterMinutes: 0, minimumCorrectForHigher: 11 },
+              "reading-writing": {
+                module1Minutes: 32,
+                module2LowerMinutes: 32,
+                module2HigherMinutes: 32,
+                breakAfterMinutes: 10,
+                minimumCorrectForHigher: 13,
+              },
+              math: {
+                module1Minutes: 35,
+                module2LowerMinutes: 35,
+                module2HigherMinutes: 35,
+                breakAfterMinutes: 0,
+                minimumCorrectForHigher: 11,
+              },
             },
             showClassroomScoreReport: false,
           },
-          limits: { minModuleMinutes: 1, maxModuleMinutes: 600, maxBreakMinutes: 240, operationalQuestions: { "reading-writing": 27, math: 22 } },
+          limits: {
+            minModuleMinutes: 1,
+            maxModuleMinutes: 600,
+            maxBreakMinutes: 240,
+            operationalQuestions: { "reading-writing": 27, math: 22 },
+          },
           classroomCreationEnabled: true,
         },
       }),
-    }),
+    })
   );
 
   await page.route("**/api/v1/auth/session", (route) =>
@@ -297,21 +340,23 @@ async function installTransport(
       status: 200,
       contentType: "application/json",
       headers: { "x-csrf-token": "csrf-e2e-token" },
-      body: JSON.stringify(publishedVersion
-        ? {
-            ...EXAM_METADATA,
-            ...(options.canEdit === undefined ? {} : { canEdit: options.canEdit }),
-            ...(options.canPublish === undefined ? {} : { canPublish: options.canPublish }),
-            status: "published",
-            currentDraftVersionId: draftOpened ? READY_SHELL.versionId : null,
-            currentPublishedVersionId: publishedVersion.id,
-          }
-        : {
-            ...EXAM_METADATA,
-            ...(options.canEdit === undefined ? {} : { canEdit: options.canEdit }),
-            ...(options.canPublish === undefined ? {} : { canPublish: options.canPublish }),
-            currentDraftVersionId: draftOpened ? READY_SHELL.versionId : null,
-          }),
+      body: JSON.stringify(
+        publishedVersion
+          ? {
+              ...EXAM_METADATA,
+              ...(options.canEdit === undefined ? {} : { canEdit: options.canEdit }),
+              ...(options.canPublish === undefined ? {} : { canPublish: options.canPublish }),
+              status: "published",
+              currentDraftVersionId: draftOpened ? READY_SHELL.versionId : null,
+              currentPublishedVersionId: publishedVersion.id,
+            }
+          : {
+              ...EXAM_METADATA,
+              ...(options.canEdit === undefined ? {} : { canEdit: options.canEdit }),
+              ...(options.canPublish === undefined ? {} : { canPublish: options.canPublish }),
+              currentDraftVersionId: draftOpened ? READY_SHELL.versionId : null,
+            }
+      ),
     })
   );
   await page.route(`**/api/v1/assessment-release/exams/${EXAM_ID}`, (route) =>
@@ -319,34 +364,40 @@ async function installTransport(
       status: 200,
       contentType: "application/json",
       headers: { "x-csrf-token": "csrf-e2e-token" },
-      body: JSON.stringify(publishedVersion
-        ? {
-            ...RELEASE_METADATA,
-            state: draftOpened ? "unpublished_changes" : "published_current",
-            currentPublishedVersion: {
-              id: publishedVersion.id,
-              versionNumber: publishedVersion.versionNumber,
-              revision: publishedVersion.versionNumber,
-              publishNotes: null,
-              publishScope: publishedVersion.publishScope,
-              publishedAt: publishedVersion.publishedAt,
-            },
-            workingDraft: draftOpened ? {
-              id: READY_SHELL.versionId,
-              parentVersionId: publishedVersion.id,
-              versionNumber: publishedVersion.versionNumber + 1,
-              revision: READY_SHELL.versionRevision,
-            } : null,
-          }
-        : {
-            ...RELEASE_METADATA,
-            workingDraft: draftOpened ? {
-              id: READY_SHELL.versionId,
-              parentVersionId: null,
-              versionNumber: 1,
-              revision: READY_SHELL.versionRevision,
-            } : null,
-          }),
+      body: JSON.stringify(
+        publishedVersion
+          ? {
+              ...RELEASE_METADATA,
+              state: draftOpened ? "unpublished_changes" : "published_current",
+              currentPublishedVersion: {
+                id: publishedVersion.id,
+                versionNumber: publishedVersion.versionNumber,
+                revision: publishedVersion.versionNumber,
+                publishNotes: null,
+                publishScope: publishedVersion.publishScope,
+                publishedAt: publishedVersion.publishedAt,
+              },
+              workingDraft: draftOpened
+                ? {
+                    id: READY_SHELL.versionId,
+                    parentVersionId: publishedVersion.id,
+                    versionNumber: publishedVersion.versionNumber + 1,
+                    revision: READY_SHELL.versionRevision,
+                  }
+                : null,
+            }
+          : {
+              ...RELEASE_METADATA,
+              workingDraft: draftOpened
+                ? {
+                    id: READY_SHELL.versionId,
+                    parentVersionId: null,
+                    versionNumber: 1,
+                    revision: READY_SHELL.versionRevision,
+                  }
+                : null,
+            }
+      ),
     })
   );
 
@@ -384,13 +435,16 @@ async function installTransport(
   // The standalone authoring E2E runs without the realtime service. Exercise
   // the product's typed unavailable path so the HTTP-backed prompt editor can
   // still render and stay usable while co-editing is offline.
-  await page.route("**/api/v1/assessment-authoring/exam-questions/eq-1/coedit-token", async (route) => {
-    await route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: JSON.stringify({ code: "COEDIT_UNAVAILABLE", message: "Co-editing is unavailable." }),
-    });
-  });
+  await page.route(
+    "**/api/v1/assessment-authoring/exam-questions/eq-1/coedit-token",
+    async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "COEDIT_UNAVAILABLE", message: "Co-editing is unavailable." }),
+      });
+    }
+  );
 
   await page.route("**/api/v1/assessment-authoring/exam-questions/eq-1", async (route) => {
     recording.getQuestion += 1;
@@ -419,13 +473,15 @@ async function installTransport(
           publishScope,
           valid: !blocked,
           errors: blocked
-            ? [{
-                code: "sat.module.incomplete",
-                path: "section:math",
-                message: "Add the required Math module before publishing the full SAT.",
-                blocking: true,
-                field: "structure",
-              }]
+            ? [
+                {
+                  code: "sat.module.incomplete",
+                  path: "section:math",
+                  message: "Add the required Math module before publishing the full SAT.",
+                  blocking: true,
+                  field: "structure",
+                },
+              ]
             : [],
           warnings: [],
         }),
@@ -433,7 +489,10 @@ async function installTransport(
     });
 
     await page.route(`**/api/v1/exams/${EXAM_ID}/publish`, async (route) => {
-      const request = route.request().postDataJSON() as { publishScope?: string; operationKey?: string };
+      const request = route.request().postDataJSON() as {
+        publishScope?: string;
+        operationKey?: string;
+      };
       recording.publishRequests.push(request);
       if (options.concurrentPublish && !concurrentPublishSpent) {
         concurrentPublishSpent = true;
@@ -448,7 +507,10 @@ async function installTransport(
           status: 409,
           contentType: "application/json",
           headers: { "x-csrf-token": "csrf-e2e-token" },
-          body: JSON.stringify({ code: "VERSION_ALREADY_PUBLISHED", message: "Another staff member published this version." }),
+          body: JSON.stringify({
+            code: "VERSION_ALREADY_PUBLISHED",
+            message: "Another staff member published this version.",
+          }),
         });
         return;
       }
@@ -495,14 +557,16 @@ async function installTransport(
         headers: { "x-csrf-token": "csrf-e2e-token" },
         body: JSON.stringify({
           examId: EXAM_ID,
-          currentPublishedVersion: publishedVersion ? {
-            id: publishedVersion.id,
-            versionNumber: publishedVersion.versionNumber,
-            revision: publishedVersion.versionNumber,
-            publishNotes: null,
-            publishScope: publishedVersion.publishScope,
-            createdAt: publishedVersion.publishedAt,
-          } : null,
+          currentPublishedVersion: publishedVersion
+            ? {
+                id: publishedVersion.id,
+                versionNumber: publishedVersion.versionNumber,
+                revision: publishedVersion.versionNumber,
+                publishNotes: null,
+                publishScope: publishedVersion.publishScope,
+                createdAt: publishedVersion.publishedAt,
+              }
+            : null,
           links: createdLink ? [createdLink] : [],
           total: createdLink ? 1 : 0,
         }),
@@ -522,7 +586,8 @@ async function installTransport(
       const request = route.request().postDataJSON() as CreateAssessmentAccessLinkRequest;
       recording.createRequests.push(request);
       const effectivePublishedVersion = publishedVersion;
-      if (!effectivePublishedVersion) throw new Error("The room request arrived before a published version existed.");
+      if (!effectivePublishedVersion)
+        throw new Error("The room request arrived before a published version existed.");
       const now = new Date().toISOString();
       const responseLink = {
         id: "access-link-1",
@@ -557,7 +622,10 @@ async function installTransport(
           status: 500,
           contentType: "application/json",
           headers: { "x-csrf-token": "csrf-e2e-token" },
-          body: JSON.stringify({ code: "NETWORK_UNCERTAIN", message: "The connection was interrupted." }),
+          body: JSON.stringify({
+            code: "NETWORK_UNCERTAIN",
+            message: "The connection was interrupted.",
+          }),
         });
         return;
       }
@@ -567,7 +635,10 @@ async function installTransport(
           status: 500,
           contentType: "application/json",
           headers: { "x-csrf-token": "csrf-e2e-token" },
-          body: JSON.stringify({ code: "CREATE_UNAVAILABLE", message: "The room was not created." }),
+          body: JSON.stringify({
+            code: "CREATE_UNAVAILABLE",
+            message: "The room was not created.",
+          }),
         });
         return;
       }
@@ -619,8 +690,12 @@ test.describe("SAT authoring shell lifecycle", () => {
     // Prove the shell and the selected question detail both reached the editor.
     await expect(page.getByRole("heading", { name: "Reading & Writing" })).toBeVisible();
     await expect(page.getByLabel("Question prompt")).toBeVisible();
-    await expect(page.getByText("Which choice best states the main idea of the text?", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Question could not be loaded" })).toHaveCount(0);
+    await expect(
+      page.getByText("Which choice best states the main idea of the text?", { exact: true })
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Question could not be loaded" })).toHaveCount(
+      0
+    );
     await expect(page.getByRole("heading", { name: "No editable draft" })).toHaveCount(0);
     await expectNoSeriousAxeViolations(page, "SAT authoring workspace");
     expect(recording.postShell).toBe(1);
@@ -664,18 +739,21 @@ test.describe("SAT authoring shell lifecycle", () => {
     expect(recording.postShell).toBe(0);
   });
 
-  test("the legacy release route opens the workspace instead of a removed publish screen", async ({ page }) => {
+  test("the legacy release route opens the workspace instead of a removed publish screen", async ({
+    page,
+  }) => {
     const recording = await installTransport(page, { readyDraft: true, releaseWorkflow: true });
     await page.goto(`/sat/exams/${EXAM_ID}/release`);
 
     // Publishing is no longer a separate step: a room uses the latest saved
     // exam. The old release URL keeps working and lands in the workspace.
     await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create room", exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Create room", exact: true }).first()
+    ).toBeVisible();
     expect(recording.publishRequests).toHaveLength(0);
     expect(recording.pageErrors).toEqual([]);
   });
-
 });
 
 // The publish-then-create handoff these tests once covered was replaced by one
@@ -684,7 +762,9 @@ test.describe("SAT authoring shell lifecycle", () => {
 // readiness issues) is covered by SatCreateRoomFlow/RecoveryVerification unit
 // tests and the browser flows in sat-staff-room-ux.spec.ts.
 test.describe("SAT Create room handoff", () => {
-  test("does not offer room creation to a staff member without edit permission", async ({ page }) => {
+  test("does not offer room creation to a staff member without edit permission", async ({
+    page,
+  }) => {
     await installTransport(page, {
       releaseWorkflow: true,
       initiallyPublished: true,
@@ -694,114 +774,134 @@ test.describe("SAT Create room handoff", () => {
     await expect(page.getByRole("button", { name: "Create room", exact: true })).toHaveCount(0);
   });
 
-  test("walks workbook import, undo restoration, and module question import feedback states", async ({ page }) => {
+  test("walks workbook import, undo restoration, and module question import feedback states", async ({
+    page,
+  }) => {
     const recording = await installTransport(page, {
       readyDraft: true,
       releaseWorkflow: true,
     });
 
-    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-template`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        body: Buffer.from("xlsx-template"),
-      });
-    });
+    await page.route(
+      `**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-template`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          body: Buffer.from("xlsx-template"),
+        });
+      }
+    );
 
-    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-preview`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "x-csrf-token": "csrf-e2e-token" },
-        body: JSON.stringify({
-          success: true,
-          data: {
-            importId: "imp-e2e-1",
-            templateVersion: "1",
-            rowCount: 1,
-            questionCount: 1,
-            valid: true,
-            assets: [],
-            targetModuleKeys: ["rw-1"],
-            detected: [
-              {
-                moduleKey: "rw-1",
-                sectionKey: "reading-writing",
-                label: "Reading & Writing · Module 1",
-                questionCount: 1,
-                expectedCount: 27,
-                ready: true,
-              },
-            ],
-            modules: [
-              {
-                moduleKey: "rw-1",
-                sectionKey: "reading-writing",
-                questions: [QUESTION_DETAIL.question],
-              },
-            ],
-            issues: [],
-          },
-        }),
-      });
-    });
+    await page.route(
+      `**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-preview`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "x-csrf-token": "csrf-e2e-token" },
+          body: JSON.stringify({
+            success: true,
+            data: {
+              importId: "imp-e2e-1",
+              templateVersion: "1",
+              rowCount: 1,
+              questionCount: 1,
+              valid: true,
+              assets: [],
+              targetModuleKeys: ["rw-1"],
+              detected: [
+                {
+                  moduleKey: "rw-1",
+                  sectionKey: "reading-writing",
+                  label: "Reading & Writing · Module 1",
+                  questionCount: 1,
+                  expectedCount: 27,
+                  ready: true,
+                },
+              ],
+              modules: [
+                {
+                  moduleKey: "rw-1",
+                  sectionKey: "reading-writing",
+                  questions: [QUESTION_DETAIL.question],
+                },
+              ],
+              issues: [],
+            },
+          }),
+        });
+      }
+    );
 
     let undoAvailable = false;
-    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-commit`, async (route) => {
-      undoAvailable = true;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "x-csrf-token": "csrf-e2e-token" },
-        body: JSON.stringify({
-          success: true,
-          data: {
-            shell: { ...READY_SHELL, versionRevision: 2 },
-            undo: { importId: "imp-e2e-1", available: true },
-          },
-        }),
-      });
-    });
+    await page.route(
+      `**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-commit`,
+      async (route) => {
+        undoAvailable = true;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "x-csrf-token": "csrf-e2e-token" },
+          body: JSON.stringify({
+            success: true,
+            data: {
+              shell: { ...READY_SHELL, versionRevision: 2 },
+              undo: { importId: "imp-e2e-1", available: true },
+            },
+          }),
+        });
+      }
+    );
 
-    await page.route(`**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-undo`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "x-csrf-token": "csrf-e2e-token" },
-        body: JSON.stringify({
-          success: true,
-          data: { importId: "imp-e2e-1", available: undoAvailable },
-        }),
-      });
-    });
+    await page.route(
+      `**/api/v1/assessment-authoring/exams/${EXAM_ID}/sat-workbook-undo`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "x-csrf-token": "csrf-e2e-token" },
+          body: JSON.stringify({
+            success: true,
+            data: { importId: "imp-e2e-1", available: undoAvailable },
+          }),
+        });
+      }
+    );
 
-    await page.route("**/api/v1/assessment-authoring/exams/*/sat-workbook-imports/*/undo", async (route) => {
-      undoAvailable = false;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "x-csrf-token": "csrf-e2e-token" },
-        body: JSON.stringify({
-          success: true,
-          data: { ...READY_SHELL, versionRevision: 3 },
-        }),
-      });
-    });
+    await page.route(
+      "**/api/v1/assessment-authoring/exams/*/sat-workbook-imports/*/undo",
+      async (route) => {
+        undoAvailable = false;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "x-csrf-token": "csrf-e2e-token" },
+          body: JSON.stringify({
+            success: true,
+            data: { ...READY_SHELL, versionRevision: 3 },
+          }),
+        });
+      }
+    );
 
-    await page.route("**/api/v1/assessment-authoring/modules/mod-1/questions/batch", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "x-csrf-token": "csrf-e2e-token" },
-        body: JSON.stringify({
-          success: true,
-          data: {
-            createdQuestionIds: ["eq-1"],
-            questions: [READY_SHELL.sections[0]!.modules[0]!.questions[0]!],
-          },
-        }),
-      });
-    });
+    await page.route(
+      "**/api/v1/assessment-authoring/modules/mod-1/questions/batch",
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "x-csrf-token": "csrf-e2e-token" },
+          body: JSON.stringify({
+            success: true,
+            data: {
+              createdQuestionIds: ["eq-1"],
+              questions: [READY_SHELL.sections[0]!.modules[0]!.questions[0]!],
+            },
+          }),
+        });
+      }
+    );
 
     await page.goto(`/sat/exams/${EXAM_ID}`);
     await expect(page.getByRole("heading", { name: "Digital SAT" })).toBeVisible();
@@ -821,7 +921,9 @@ test.describe("SAT Create room handoff", () => {
     });
     await expect(workbookDialog.getByText("Workbook checked · ready to import")).toBeVisible();
     await expect(workbookDialog.getByText("Module checked and ready to import")).toBeVisible();
-    await workbookDialog.getByRole("button", { name: /Import 1 question|Replace module with 1 question/ }).click();
+    await workbookDialog
+      .getByRole("button", { name: /Import 1 question|Replace module with 1 question/ })
+      .click();
     await expect(workbookDialog).toBeHidden();
 
     const importBanner = page.getByTestId("workbook-import-banner");
@@ -831,29 +933,40 @@ test.describe("SAT Create room handoff", () => {
 
     await importBanner.getByRole("button", { name: "Undo import" }).click();
     await expect(importBanner).toHaveAttribute("data-banner-state", "restored");
-    await expect(importBanner).toContainText("Restored previous draft (1 question) — Excel import undone");
+    await expect(importBanner).toContainText(
+      "Restored previous draft (1 question) — Excel import undone"
+    );
     await importBanner.getByRole("button", { name: "Dismiss import summary" }).click();
     await expect(importBanner).toBeHidden();
 
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await page.getByRole("menuitem", { name: /Add questions to this module/ }).click();
     const questionDialog = page.getByRole("dialog", { name: "Paste or import SAT questions" });
-    await expect(questionDialog.getByRole("heading", { name: "Import questions into Reading & Writing · Module 1" })).toBeVisible();
+    await expect(
+      questionDialog.getByRole("heading", {
+        name: "Import questions into Reading & Writing · Module 1",
+      })
+    ).toBeVisible();
     await questionDialog
       .getByLabel("Question import data")
       .fill(
         "Prompt\tA\tB\tC\tD\tCorrect\tDomain\tSkill\tDifficulty\nWhat is the main claim?\tA1\tB1\tC1\tD1\tA\t\t\tmedium\n"
       );
-    await expect(questionDialog.getByRole("list", { name: "Ready questions preview" })).toContainText("What is the main claim?");
-    await expect(questionDialog.getByRole("list", { name: "Ready questions preview" })).toContainText("Key A");
+    await expect(
+      questionDialog.getByRole("list", { name: "Ready questions preview" })
+    ).toContainText("What is the main claim?");
+    await expect(
+      questionDialog.getByRole("list", { name: "Ready questions preview" })
+    ).toContainText("Key A");
     await questionDialog.getByRole("button", { name: "Import 1 valid question" }).click();
     await expect(questionDialog).toBeHidden();
 
     const activityBanner = page.getByTestId("authoring-activity-banner");
-    await expect(activityBanner).toContainText("Imported 1 question into Reading & Writing · Module 1.");
+    await expect(activityBanner).toContainText(
+      "Imported 1 question into Reading & Writing · Module 1."
+    );
     await activityBanner.getByRole("button", { name: "Dismiss" }).click();
     await expect(activityBanner).toBeHidden();
     expect(recording.pageErrors).toEqual([]);
   });
-
 });

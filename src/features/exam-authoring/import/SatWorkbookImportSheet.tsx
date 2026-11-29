@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, LoaderCircle, UploadCloud, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  LoaderCircle,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import type {
   AssessmentAuthoringShell,
   QuestionRevision,
@@ -83,10 +91,13 @@ export function SatWorkbookImportSheet({
   const [selectedQuestionIndex, setSelectedQuestionIndex] = useState(0);
   const [previewTab, setPreviewTab] = useState("examples");
   const [exampleId, setExampleId] = useState("text-only");
-  const [templateStatus, setTemplateStatus] = useState<"idle" | "downloading" | "downloaded" | "error">("idle");
+  const [templateStatus, setTemplateStatus] = useState<
+    "idle" | "downloading" | "downloaded" | "error"
+  >("idle");
   const [templateError, setTemplateError] = useState<string | null>(null);
   const templateRequestRef = useRef(0);
-  const example = SAT_WORKBOOK_EXAMPLES.find((item) => item.id === exampleId) ?? SAT_WORKBOOK_EXAMPLES[0]!;
+  const example =
+    SAT_WORKBOOK_EXAMPLES.find((item) => item.id === exampleId) ?? SAT_WORKBOOK_EXAMPLES[0]!;
   const busy = activity !== "idle";
 
   const clearInspection = useCallback(() => {
@@ -134,12 +145,15 @@ export function SatWorkbookImportSheet({
     ? existingQuestionCount
     : detected.reduce((sum, module) => sum + (beforeCountByModule.get(module.moduleKey) ?? 0), 0);
   const replacesContent = replacementCount > 0;
-  const untouchedKeys = ALL_MODULE_KEYS.filter((key) => !detected.some((module) => module.moduleKey === key));
+  const untouchedKeys = ALL_MODULE_KEYS.filter(
+    (key) => !detected.some((module) => module.moduleKey === key)
+  );
 
   const selectedModule = useMemo(
     () =>
-      (renderModules ?? preview?.modules)?.find((module) => module.moduleKey === selectedModuleKey) ??
-      null,
+      (renderModules ?? preview?.modules)?.find(
+        (module) => module.moduleKey === selectedModuleKey
+      ) ?? null,
     [preview, renderModules, selectedModuleKey]
   );
   const selectedDraft = selectedModule?.questions[selectedQuestionIndex] ?? null;
@@ -148,7 +162,10 @@ export function SatWorkbookImportSheet({
     [selectedDraft, selectedQuestionIndex]
   );
 
-  const stageAssets = async (nextPreview: SatWorkbookPreview, generation = inspectionRef.current) => {
+  const stageAssets = async (
+    nextPreview: SatWorkbookPreview,
+    generation = inspectionRef.current
+  ) => {
     setActivity("staging");
     setError(null);
     setFailedStep(null);
@@ -163,7 +180,9 @@ export function SatWorkbookImportSheet({
     } catch (cause) {
       if (generation !== inspectionRef.current) return;
       setFailedStep("stage");
-      setError(cause instanceof Error ? cause.message : "The workbook visuals could not be secured.");
+      setError(
+        cause instanceof Error ? cause.message : "The workbook visuals could not be secured."
+      );
     } finally {
       if (generation === inspectionRef.current) setActivity("idle");
     }
@@ -243,13 +262,15 @@ export function SatWorkbookImportSheet({
   const needsAttentionCount = detected.filter((module) => !module.ready).length;
   let importDisabledReason: string | null = null;
   if (!preview) importDisabledReason = "Choose a workbook to check before importing.";
-  else if (detected.length === 0) importDisabledReason = "No module with questions was found in this workbook.";
+  else if (detected.length === 0)
+    importDisabledReason = "No module with questions was found in this workbook.";
   else if (!preview.valid) {
-    importDisabledReason = needsAttentionCount === 0
-      ? "Fix the workbook issues listed under Needs attention, then choose the file again."
-      : `Fix the ${needsAttentionCount === 1 ? "module" : "modules"} marked Needs attention, then choose the file again.`;
-  }
-  else if (!stagingComplete) importDisabledReason = "Workbook visuals must finish securing first.";
+    importDisabledReason =
+      needsAttentionCount === 0
+        ? "Fix the workbook issues listed under Needs attention, then choose the file again."
+        : `Fix the ${needsAttentionCount === 1 ? "module" : "modules"} marked Needs attention, then choose the file again.`;
+  } else if (!stagingComplete)
+    importDisabledReason = "Workbook visuals must finish securing first.";
   const canCommit = importDisabledReason === null && !busy;
 
   const commit = async () => {
@@ -273,7 +294,10 @@ export function SatWorkbookImportSheet({
         };
         commitRequestRef.current = JSON.parse(JSON.stringify(request)) as SatWorkbookCommitRequest;
       }
-      const result = await assessmentAuthoringApi.commitSatWorkbook(examId, commitRequestRef.current);
+      const result = await assessmentAuthoringApi.commitSatWorkbook(
+        examId,
+        commitRequestRef.current
+      );
       if (generation !== inspectionRef.current) return;
       onCommitted(result);
     } catch (cause) {
@@ -317,11 +341,22 @@ export function SatWorkbookImportSheet({
             Upload one workbook, check every question, and import only the modules it contains.
           </p>
           <details className="mt-2 text-xs leading-5 text-slate-600">
-            <summary className="cursor-pointer font-semibold text-au-accent">How the import works</summary>
+            <summary className="cursor-pointer font-semibold text-au-accent">
+              How the import works
+            </summary>
             <ul className="mt-1 list-disc space-y-1 pl-4">
-              <li>Only the modules in your workbook change. Routing, scoring and other modules stay as they are.</li>
-              <li>If another author saves first, the import conflicts instead of overwriting. Published versions are untouched.</li>
-              <li>Nothing changes until you confirm. Undo stays available until you edit further or publish.</li>
+              <li>
+                Only the modules in your workbook change. Routing, scoring and other modules stay as
+                they are.
+              </li>
+              <li>
+                If another author saves first, the import conflicts instead of overwriting.
+                Published versions are untouched.
+              </li>
+              <li>
+                Nothing changes until you confirm. Undo stays available until you edit further or
+                publish.
+              </li>
             </ul>
           </details>
         </div>
@@ -371,11 +406,17 @@ export function SatWorkbookImportSheet({
             className="authoring-interactive mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-slate-700 hover:bg-au-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent disabled:opacity-60"
           >
             {templateStatus === "downloading" ? (
-              <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <LoaderCircle
+                size={14}
+                className="animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
             ) : (
               <Download size={14} aria-hidden="true" />
             )}
-            {templateStatus === "downloading" ? "Downloading template…" : "Download SAT Excel template"}
+            {templateStatus === "downloading"
+              ? "Downloading template…"
+              : "Download SAT Excel template"}
           </button>
           <p
             id="sat-workbook-template-hint"
@@ -403,9 +444,12 @@ export function SatWorkbookImportSheet({
             </p>
           ) : null}
 
-          {previewTab === "examples" ? <SatWorkbookExampleGuide example={example} /> : (
+          {previewTab === "examples" ? (
+            <SatWorkbookExampleGuide example={example} />
+          ) : (
             <p className="mt-3 rounded-2xl bg-au-fill p-3 text-xs leading-5 text-slate-600">
-              Prompt → Question text. Stimulus → Passage or image (optional). Open Examples to see where each Excel value appears.
+              Prompt → Question text. Stimulus → Passage or image (optional). Open Examples to see
+              where each Excel value appears.
             </p>
           )}
 
@@ -446,7 +490,13 @@ export function SatWorkbookImportSheet({
                 />
               ) : null}
               <ProgressStep
-                label={detected.length === 1 ? "Import the module" : detected.length > 1 ? "Import the modules" : "Import"}
+                label={
+                  detected.length === 1
+                    ? "Import the module"
+                    : detected.length > 1
+                      ? "Import the modules"
+                      : "Import"
+                }
                 state={stepState("commit", activity, failedStep, false)}
               />
             </ol>
@@ -458,12 +508,18 @@ export function SatWorkbookImportSheet({
                 <Stat value={preview.questionCount} label="questions" />
                 <Stat value={detected.length} label="modules" />
                 <Stat value={preview.assets.length} label="visuals" />
-                <Stat value={preview.issues.length} label="issues" tone={preview.valid ? "neutral" : "warning"} />
+                <Stat
+                  value={preview.issues.length}
+                  label="issues"
+                  tone={preview.valid ? "neutral" : "warning"}
+                />
               </div>
 
               <div className="mt-4">
                 <p className="px-1 text-sm font-semibold text-slate-900">
-                  {detected.length === 0 ? "Found in your workbook" : `Found in your workbook · ${detected.filter((module) => module.ready).length} of ${detected.length} ready`}
+                  {detected.length === 0
+                    ? "Found in your workbook"
+                    : `Found in your workbook · ${detected.filter((module) => module.ready).length} of ${detected.length} ready`}
                 </p>
                 {detected.length === 0 ? (
                   <p className="mt-1 rounded-2xl bg-au-warning-tint px-3 py-2 text-xs leading-5 text-au-warning-text">
@@ -488,7 +544,9 @@ export function SatWorkbookImportSheet({
                     <tbody>
                       {detected.map((module) => {
                         const selected = module.moduleKey === selectedModuleKey;
-                        const issueCount = preview.issues.filter((issue) => issue.moduleKey === module.moduleKey).length;
+                        const issueCount = preview.issues.filter(
+                          (issue) => issue.moduleKey === module.moduleKey
+                        ).length;
                         return (
                           <tr key={module.moduleKey}>
                             <td className="p-0">
@@ -506,7 +564,9 @@ export function SatWorkbookImportSheet({
                                     : "text-slate-700 hover:bg-au-fill"
                                 }`}
                               >
-                                <span className="truncate font-semibold">{moduleLabel(module.moduleKey)}</span>
+                                <span className="truncate font-semibold">
+                                  {moduleLabel(module.moduleKey)}
+                                </span>
                                 <span
                                   className={`flex items-center gap-1 text-[11px] font-medium ${module.ready ? "text-au-success-text" : "text-au-warning-text"}`}
                                 >
@@ -535,13 +595,16 @@ export function SatWorkbookImportSheet({
                 )}
                 {detected.length > 0 && untouchedKeys.length > 0 ? (
                   <p className="mt-2 px-1 text-xs leading-5 text-slate-600">
-                    Not in your workbook, left unchanged: {untouchedKeys.map(moduleLabel).join(", ")}.
+                    Not in your workbook, left unchanged:{" "}
+                    {untouchedKeys.map(moduleLabel).join(", ")}.
                   </p>
                 ) : null}
                 {detected.length > 0 ? (
                   <p className="mt-1 px-1 text-xs leading-5 text-slate-600">
                     Every question is scored. A Pretest column from an older template is ignored.
-                    {preview.ignoredScaffoldRows ? ` ${preview.ignoredScaffoldRows} untouched template rows were ignored.` : ""}
+                    {preview.ignoredScaffoldRows
+                      ? ` ${preview.ignoredScaffoldRows} untouched template rows were ignored.`
+                      : ""}
                   </p>
                 ) : null}
               </div>
@@ -569,84 +632,117 @@ export function SatWorkbookImportSheet({
               ) : stagingComplete && activity !== "staging" && detected.length > 0 ? (
                 <div className="mt-4 flex items-center gap-2 rounded-2xl bg-au-success-tint px-3 py-2.5 text-xs font-medium text-au-success-text">
                   <CheckCircle2 size={15} aria-hidden="true" />
-                  {detected.length === 1 ? "Module checked and ready to import" : `All ${detected.length} modules checked and ready to import`}
+                  {detected.length === 1
+                    ? "Module checked and ready to import"
+                    : `All ${detected.length} modules checked and ready to import`}
                 </div>
               ) : null}
             </>
           ) : null}
         </div>
 
-        <Tabs value={previewTab} onValueChange={setPreviewTab} className="min-h-[420px] min-w-0 gap-0 bg-au-fill lg:overflow-y-auto">
+        <Tabs
+          value={previewTab}
+          onValueChange={setPreviewTab}
+          className="min-h-[420px] min-w-0 gap-0 bg-au-fill lg:overflow-y-auto"
+        >
           <div className="shrink-0 border-b border-au-separator px-4 py-2 sm:px-5">
             <TabsList aria-label="Excel preview" className="h-auto min-h-11 bg-au-fill">
-              <TabsTrigger value="examples" className="min-h-11 px-4 text-xs">Examples</TabsTrigger>
-              <TabsTrigger value="workbook" className="min-h-11 px-4 text-xs">Your workbook</TabsTrigger>
+              <TabsTrigger value="examples" className="min-h-11 px-4 text-xs">
+                Examples
+              </TabsTrigger>
+              <TabsTrigger value="workbook" className="min-h-11 px-4 text-xs">
+                Your workbook
+              </TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="examples" className="min-w-0 flex-none">
             <div className="border-b border-au-separator bg-au-surface px-4 py-3 sm:px-5">
-              <label htmlFor="sat-workbook-example" className="block text-xs font-semibold text-slate-800">Question example
-              <select id="sat-workbook-example" value={exampleId} onChange={(event) => setExampleId(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-au-separator bg-au-surface px-3 text-sm font-normal text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent">
-                {SAT_WORKBOOK_EXAMPLES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
+              <label
+                htmlFor="sat-workbook-example"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                Question example
+                <select
+                  id="sat-workbook-example"
+                  value={exampleId}
+                  onChange={(event) => setExampleId(event.target.value)}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-au-separator bg-au-surface px-3 text-sm font-normal text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent"
+                >
+                  {SAT_WORKBOOK_EXAMPLES.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
               </label>
               <p className="mt-2 text-xs leading-5 text-slate-600">{example.guidance}</p>
-              <p className="mt-1 text-xs font-semibold text-slate-700">Student view · read-only example</p>
+              <p className="mt-1 text-xs font-semibold text-slate-700">
+                Student view · read-only example
+              </p>
             </div>
             <SatQuestionPreview key={example.id} question={example.question} questionNumber={1} />
           </TabsContent>
           <TabsContent value="workbook" className="min-w-0 flex-none">
-          {selectedModule && selectedQuestion ? (
-            <>
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-au-separator px-4 py-3 authoring-glass sm:px-5">
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-800">
-                    {moduleLabel(selectedModule.moduleKey)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600">Actual student renderer</p>
+            {selectedModule && selectedQuestion ? (
+              <>
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-au-separator px-4 py-3 authoring-glass sm:px-5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-800">
+                      {moduleLabel(selectedModule.moduleKey)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">Actual student renderer</p>
+                  </div>
+                  <select
+                    aria-label="Preview workbook question"
+                    value={selectedQuestionIndex}
+                    onChange={(event) => setSelectedQuestionIndex(Number(event.target.value))}
+                    className="min-h-11 rounded-[9px] border-0 bg-au-fill px-3 text-xs font-semibold text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-au-accent"
+                  >
+                    {selectedModule.questions.map((_, index) => (
+                      <option key={index} value={index}>
+                        Question {index + 1}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <select
-                  aria-label="Preview workbook question"
-                  value={selectedQuestionIndex}
-                  onChange={(event) => setSelectedQuestionIndex(Number(event.target.value))}
-                  className="min-h-11 rounded-[9px] border-0 bg-au-fill px-3 text-xs font-semibold text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-au-accent"
-                >
-                  {selectedModule.questions.map((_, index) => (
-                    <option key={index} value={index}>
-                      Question {index + 1}
-                    </option>
-                  ))}
-                </select>
+                {preview && preview.assets.length > 0 && !stagingComplete ? (
+                  <p role="status" className="p-6 text-sm leading-6 text-slate-600">
+                    {!preview.valid
+                      ? "Fix the workbook issues to preview its visuals."
+                      : activity === "staging"
+                        ? "Preparing workbook visuals for the student preview…"
+                        : "Retry securing visuals to show the student preview."}
+                  </p>
+                ) : (
+                  <SatQuestionPreview
+                    key={`${selectedModule.moduleKey}-${selectedQuestionIndex}`}
+                    question={selectedQuestion}
+                    questionNumber={selectedQuestionIndex + 1}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="flex flex-1 items-center justify-center p-8 text-center">
+                <div className="max-w-sm">
+                  <FileSpreadsheet
+                    size={30}
+                    className="mx-auto text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-3 text-sm font-semibold text-slate-700">
+                    Your SAT appears here before import
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    Tables, LaTeX math, code blocks, bold/italic/underline (++underlined text++),
+                    choices, and adaptive-module placement render with the same components students
+                    use. Note that raw HTML, Markdown links, and strikethrough import as plain text;
+                    use LaTeX inside math for subscripts and superscripts (for example {"\\(x_2\\)"}{" "}
+                    and {"\\(x^2\\)"}).
+                  </p>
+                </div>
               </div>
-              {preview && preview.assets.length > 0 && !stagingComplete ? (
-                <p role="status" className="p-6 text-sm leading-6 text-slate-600">
-                  {!preview.valid
-                    ? "Fix the workbook issues to preview its visuals."
-                    : activity === "staging"
-                      ? "Preparing workbook visuals for the student preview…"
-                      : "Retry securing visuals to show the student preview."}
-                </p>
-              ) : (
-                <SatQuestionPreview key={`${selectedModule.moduleKey}-${selectedQuestionIndex}`} question={selectedQuestion} questionNumber={selectedQuestionIndex + 1} />
-              )}
-            </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center p-8 text-center">
-              <div className="max-w-sm">
-                <FileSpreadsheet size={30} className="mx-auto text-slate-400" aria-hidden="true" />
-                <p className="mt-3 text-sm font-semibold text-slate-700">
-                  Your SAT appears here before import
-                </p>
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Tables, LaTeX math, code blocks, bold/italic/underline (++underlined text++),
-                  choices, and adaptive-module placement render with the same components
-                  students use. Note that raw HTML, Markdown links, and strikethrough import
-                  as plain text; use LaTeX inside math for subscripts and superscripts (for
-                  example {"\\(x_2\\)"} and {"\\(x^2\\)"}).
-                </p>
-              </div>
-            </div>
-          )}
+            )}
           </TabsContent>
         </Tabs>
       </div>
@@ -660,11 +756,12 @@ export function SatWorkbookImportSheet({
           >
             {activity === "importing"
               ? "Importing… keep this window open."
-              : importDisabledReason ?? (replacesWholeDraft
-                ? replacesContent
-                  ? `Replaces all ${questionsLabel(existingQuestionCount)} in this draft. Undo stays available until you edit or publish.`
-                  : "Import creates the complete draft atomically; a failed import changes nothing."
-                : `${questionsLabel(preview?.questionCount ?? 0)} will be imported into ${detectedLabels}. Other modules stay unchanged.`)}
+              : (importDisabledReason ??
+                (replacesWholeDraft
+                  ? replacesContent
+                    ? `Replaces all ${questionsLabel(existingQuestionCount)} in this draft. Undo stays available until you edit or publish.`
+                    : "Import creates the complete draft atomically; a failed import changes nothing."
+                  : `${questionsLabel(preview?.questionCount ?? 0)} will be imported into ${detectedLabels}. Other modules stay unchanged.`))}
           </p>
           <div className="ml-auto flex items-center gap-2">
             <button
@@ -684,7 +781,11 @@ export function SatWorkbookImportSheet({
             >
               {activity === "importing" ? (
                 <>
-                  <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  <LoaderCircle
+                    size={15}
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
                   Importing…
                 </>
               ) : (
@@ -730,12 +831,18 @@ function ProgressStep({ label, state }: { label: string; state: StepState }) {
           ? "bg-au-accent-tint text-slate-900"
           : "text-slate-600";
   return (
-    <li className={`flex min-h-8 items-center justify-between gap-2 rounded-[10px] px-2.5 py-1 transition-colors ${surface}`}>
+    <li
+      className={`flex min-h-8 items-center justify-between gap-2 rounded-[10px] px-2.5 py-1 transition-colors ${surface}`}
+    >
       <span className="flex items-center gap-2 font-medium">
         {state === "done" ? (
           <CheckCircle2 size={13} className="shrink-0 text-au-success-text" aria-hidden="true" />
         ) : state === "active" ? (
-          <LoaderCircle size={13} className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none" aria-hidden="true" />
+          <LoaderCircle
+            size={13}
+            className="shrink-0 animate-spin text-au-accent motion-reduce:animate-none"
+            aria-hidden="true"
+          />
         ) : state === "failed" ? (
           <AlertCircle size={13} className="shrink-0 text-au-danger-text" aria-hidden="true" />
         ) : (
@@ -870,7 +977,7 @@ function DropTarget({
         : "Preparing workbook…"
     : (file?.name ?? "Drop your SAT Excel workbook");
   const statusSubline = checking
-    ? file?.name ?? ".xlsx · up to 12 MB"
+    ? (file?.name ?? ".xlsx · up to 12 MB")
     : file && isReady
       ? "Workbook checked · ready to import"
       : file && hasIssues
@@ -897,9 +1004,16 @@ function DropTarget({
         if (nextFile) onDrop(nextFile);
       }}
     >
-      <span className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full ${badgeTone}`} aria-hidden="true">
+      <span
+        className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full ${badgeTone}`}
+        aria-hidden="true"
+      >
         {checking ? (
-          <LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <LoaderCircle
+            size={20}
+            className="animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
         ) : file && isReady ? (
           <CheckCircle2 size={20} aria-hidden="true" />
         ) : file && hasIssues ? (
@@ -908,20 +1022,30 @@ function DropTarget({
           <UploadCloud size={20} aria-hidden="true" />
         )}
       </span>
-      <p className="mt-3 truncate text-sm font-semibold text-slate-900">
-        {statusHeadline}
-      </p>
-      <p className={`mt-1 text-xs leading-4 ${file && isReady ? "font-medium text-au-success-text" : file && hasIssues ? "font-medium text-au-warning-text" : "text-slate-600"}`}>
+      <p className="mt-3 truncate text-sm font-semibold text-slate-900">{statusHeadline}</p>
+      <p
+        className={`mt-1 text-xs leading-4 ${file && isReady ? "font-medium text-au-success-text" : file && hasIssues ? "font-medium text-au-warning-text" : "text-slate-600"}`}
+      >
         {statusSubline}
       </p>
-      <span className={`mt-3 inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}>
+      <span
+        className={`mt-3 inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold ${file ? "bg-au-surface text-slate-800 shadow-sm ring-1 ring-au-separator" : "bg-au-accent text-white"}`}
+      >
         {file ? "Choose another file" : "Choose File"}
       </span>
     </button>
   );
 }
 
-function Stat({ label, value, tone = "neutral" }: { label: string; value: number; tone?: "neutral" | "warning" }) {
+function Stat({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: number;
+  tone?: "neutral" | "warning";
+}) {
   return (
     <span
       className={`inline-flex items-baseline gap-1.5 rounded-full px-3 py-1 text-xs ${

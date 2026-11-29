@@ -89,7 +89,10 @@ export function WorkbookImportUndoBanner({
             className="authoring-interactive inline-flex min-h-8 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold text-au-accent hover:bg-au-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-au-accent disabled:opacity-40"
           >
             {busy ? (
-              <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+              />
             ) : (
               <RotateCcw aria-hidden="true" className="size-3.5 shrink-0" />
             )}

@@ -25,7 +25,10 @@ import {
 import { assessmentKeys, authoringEffects } from "../api/authoringQueryEffects";
 import { saveScoreReportExample } from "../api/scoreReportExampleApi";
 import { wordVaultApi, type WordVaultStatus, type WordVaultVersion } from "../api/wordVaultApi";
-import { toDraftOpenErrorInfo, useAuthoringShellLifecycle } from "../application/authoringShellLifecycle";
+import {
+  toDraftOpenErrorInfo,
+  useAuthoringShellLifecycle,
+} from "../application/authoringShellLifecycle";
 import { AuthoringLifecycleSurface } from "./AuthoringLifecycleSurface";
 import { useDraftOpenOnEntry } from "./useDraftOpenOnEntry";
 import { SatAuthoringLoadingSurface } from "./SatAuthoringStateSurfaces";
@@ -57,11 +60,7 @@ import { buildStaffDraftKey } from "../../../utils/staffDraftKey";
 import { wordCountLabel } from "@shared/sat/wordVault";
 import { AuthoringConfirmDialog, restoreAuthoringFocus } from "./authoringPrimitives";
 import { resolvePublishIssueDestination } from "./release/releaseSelectors";
-import {
-  EditorSkeleton,
-  IssuesPane,
-  QuestionLoadError,
-} from "./authoringWorkspaceSurfaces";
+import { EditorSkeleton, IssuesPane, QuestionLoadError } from "./authoringWorkspaceSurfaces";
 import { useAuthoringPersistence } from "./useAuthoringPersistence";
 import { useAuthoringWorkbook } from "./useAuthoringWorkbook";
 import { useAuthoringQuestionCommands } from "./useAuthoringQuestionCommands";
@@ -105,7 +104,13 @@ import { flashAuthoringField } from "./spine/TargetFlash";
 import { motion, useReducedMotion } from "motion/react";
 import { spineMotion } from "@/src/shared/motion";
 import { ExamWorkspaceHeader } from "./shell/ExamWorkspaceHeader";
-import { describeExamLifecycle, examWorkspacePath, type DeliveryTarget, type ExamLifecycleCopy, type ExamWorkspaceTab } from "./shell/examLifecycle";
+import {
+  describeExamLifecycle,
+  examWorkspacePath,
+  type DeliveryTarget,
+  type ExamLifecycleCopy,
+  type ExamWorkspaceTab,
+} from "./shell/examLifecycle";
 import { QuestionCardStack } from "./spine/QuestionCardStack";
 import { useOutlinePreference } from "./spine/useOutlinePreference";
 import { SatCreateRoomFlow } from "./publish/SatCreateRoomFlow";
@@ -135,7 +140,12 @@ export interface AuthoringWorkspaceProps {
   sectionScope?: SatPublishScope;
 }
 
-export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", chrome = DEFAULT_CHROME }: AuthoringWorkspaceProps) {
+export function AuthoringWorkspace({
+  examId,
+  examTitle,
+  sectionScope = "full",
+  chrome = DEFAULT_CHROME,
+}: AuthoringWorkspaceProps) {
   const queryClient = useQueryClient();
   const navigate = useSatNavigate();
   const authSession = useOptionalAuthSession();
@@ -144,7 +154,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     (command: SatWorkspaceCommandName, payload: Record<string, unknown>) => {
       workspaceCollaboration?.publishCommand(command, payload);
     },
-    [workspaceCollaboration],
+    [workspaceCollaboration]
   );
   const staffActorId = authSession?.session?.user.id ?? null;
   // Verified role path: useOptionalAuthSession() from ../../auth/api/authSession
@@ -232,7 +242,12 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
   const [settingsOpen, setSettingsOpen] = useState<false | "quick">(false);
   const [pendingRoute, setPendingRoute] = useState<string | null>(null);
   const routeIntentRef = useRef(0);
-  useEffect(() => () => { routeIntentRef.current += 1; }, []);
+  useEffect(
+    () => () => {
+      routeIntentRef.current += 1;
+    },
+    []
+  );
   const [compactViewport, setCompactViewport] = useState(false);
   const [keepMetadataForNext, setKeepMetadataForNext] = useState(true);
   const [wordVaultNotice, setWordVaultNotice] = useState<string | null>(null);
@@ -243,7 +258,14 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
   // Which FIELD an inspector shortcut belongs to is a workspace concern (the
   // deep-link path names fields, not overlays), so the rule stays here and asks
   // the overlays hook to open the inspector.
-  const requestField=useCallback((path:string|null)=>{const field=resolveAuthoringField(path);if(['tags','accessibility'].includes(field))openInspector();setFocusField(field);},[openInspector]);
+  const requestField = useCallback(
+    (path: string | null) => {
+      const field = resolveAuthoringField(path);
+      if (["tags", "accessibility"].includes(field)) openInspector();
+      setFocusField(field);
+    },
+    [openInspector]
+  );
   const questionSheetFocusRef = useRef<HTMLElement | null>(null);
   const inspectorSheetFocusRef = useRef<HTMLElement | null>(null);
   const publishedRoomButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -256,7 +278,10 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
   const readyShell = shellState.kind === "ready" ? shellState.shell : undefined;
   const shell = useMemo(() => {
     if (!readyShell || sectionScope === "full") return readyShell;
-    return { ...readyShell, sections: readyShell.sections.filter((section) => section.sectionKey === sectionScope) };
+    return {
+      ...readyShell,
+      sections: readyShell.sections.filter((section) => section.sectionKey === sectionScope),
+    };
   }, [readyShell, sectionScope]);
   const classroomPlanQuery = useClassroomPlan(shell ? examId : "");
   const classroomPlan = classroomPlanQuery.data?.plan ?? null;
@@ -337,9 +362,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     return () => media.removeEventListener?.("change", update);
   }, [setQuestionListOpen]);
 
-  const selectedQuestionIssues = draft
-    ? validateSatQuestion(draft.metadata.sectionKey, draft)
-    : [];
+  const selectedQuestionIssues = draft ? validateSatQuestion(draft.metadata.sectionKey, draft) : [];
   // A draft may only render while the CURRENT shell owns its placement.
   //
   // A shell replacement (a newly opened draft version, a workbook import, the
@@ -360,16 +383,29 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
 
   useEffect(() => {
     if (!draft || !focusField) return;
-    let frame=0,attempts=0;
-    const focus=()=>{
-      const target=document.querySelector<HTMLElement>(`[data-authoring-field="${focusField}"]`);
-      if(!target&&attempts++<3){frame=window.requestAnimationFrame(focus);return;}
-      if(target){target.scrollIntoView({behavior:'auto',block:'nearest'});flashAuthoringField(focusField);
-        const control=target.matches('input,textarea,select,[contenteditable=true]')?target:target.querySelector<HTMLElement>('input,textarea,select,[contenteditable=true]')??target.querySelector<HTMLElement>('button')??target;
-        control.focus({preventScroll:true});setFocusField(null);}
+    let frame = 0,
+      attempts = 0;
+    const focus = () => {
+      const target = document.querySelector<HTMLElement>(`[data-authoring-field="${focusField}"]`);
+      if (!target && attempts++ < 3) {
+        frame = window.requestAnimationFrame(focus);
+        return;
+      }
+      if (target) {
+        target.scrollIntoView({ behavior: "auto", block: "nearest" });
+        flashAuthoringField(focusField);
+        const control = target.matches("input,textarea,select,[contenteditable=true]")
+          ? target
+          : (target.querySelector<HTMLElement>("input,textarea,select,[contenteditable=true]") ??
+            target.querySelector<HTMLElement>("button") ??
+            target);
+        control.focus({ preventScroll: true });
+        setFocusField(null);
+      }
     };
-    frame=window.requestAnimationFrame(focus);return()=>window.cancelAnimationFrame(frame);
-  },[draft,focusField,inspectorOpen,inspectorModal,reduceMotion]);
+    frame = window.requestAnimationFrame(focus);
+    return () => window.cancelAnimationFrame(frame);
+  }, [draft, focusField, inspectorOpen, inspectorModal, reduceMotion]);
 
   useEffect(() => {
     if (!selectedModule || selectedModuleIndex < 0) return;
@@ -518,7 +554,9 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       setWordVaultNotice(
         version
           ? `Version ${version.number} updated.${draftUpdated ? " Your draft now carries the same words." : ""} Students will get the changes on their next PDF download.`
-          : count === 0 ? "Draft vocabulary removed." : `${wordCountLabel(count)} saved to the draft.`
+          : count === 0
+            ? "Draft vocabulary removed."
+            : `${wordCountLabel(count)} saved to the draft.`
       );
       void queryClient.invalidateQueries({ queryKey: assessmentKeys.wordVault(examId) });
       // A carried edit moved the draft's revision too, so the shell must
@@ -540,7 +578,9 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       setActivityNotice("Score report example PDF downloaded.");
     } catch (cause) {
       setNavigationError(
-        cause instanceof Error ? cause.message : "Couldn’t prepare the score report example. Try again."
+        cause instanceof Error
+          ? cause.message
+          : "Couldn’t prepare the score report example. Try again."
       );
     } finally {
       setExampleBusy(false);
@@ -735,12 +775,15 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     },
   });
 
-  const { divergence, isDirty: isQuestionDiverged, dispatch: dispatchDivergence } =
-    useQuestionDivergence(selectedExamQuestionId, {
-      base: baseQuestion,
-      draft,
-      hasPendingChanges: persistence.hasPendingChanges,
-    });
+  const {
+    divergence,
+    isDirty: isQuestionDiverged,
+    dispatch: dispatchDivergence,
+  } = useQuestionDivergence(selectedExamQuestionId, {
+    base: baseQuestion,
+    draft,
+    hasPendingChanges: persistence.hasPendingChanges,
+  });
   const diverged = divergence?.status === "diverged";
   // ONE state for the open draft, derived from the conditions it used to be
   // recombined from. Published, deleted, diverged and dirty were four
@@ -791,29 +834,32 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
   // Who else is here (roster merge, labels, the late-bound frame handler) is
   // the collaboration presence owner's business; the workspace keeps only the
   // seam that the realtime mount was built against.
-  const { presence, collaborationParticipants, labelForQuestion, selectedQuestionLabel, editorHere } =
-    useAuthoringCollaborationPresence({
-      shell,
-      selectedExamQuestionId,
-      isQuestionDirty: isQuestionDiverged,
-      enabled: effectiveCapabilities.presence,
-      connectionState: authoringRealtime.connectionState,
-      sendFrame: authoringRealtime.sendFrame,
-      selfConnectionId: authoringRealtime.selfConnectionId,
-      workspaceCollaboration,
-      coeditUiActive,
-      coeditSession,
-      publishedFrozen,
-      self: {
-        actorId: staffActorId,
-        displayName:
-          authSession?.session?.user.displayName?.trim() ||
-          authSession?.session?.user.email ||
-          "You",
-      },
-      presenceFrameRef,
-      presenceRosterRef,
-    });
+  const {
+    presence,
+    collaborationParticipants,
+    labelForQuestion,
+    selectedQuestionLabel,
+    editorHere,
+  } = useAuthoringCollaborationPresence({
+    shell,
+    selectedExamQuestionId,
+    isQuestionDirty: isQuestionDiverged,
+    enabled: effectiveCapabilities.presence,
+    connectionState: authoringRealtime.connectionState,
+    sendFrame: authoringRealtime.sendFrame,
+    selfConnectionId: authoringRealtime.selfConnectionId,
+    workspaceCollaboration,
+    coeditUiActive,
+    coeditSession,
+    publishedFrozen,
+    self: {
+      actorId: staffActorId,
+      displayName:
+        authSession?.session?.user.displayName?.trim() || authSession?.session?.user.email || "You",
+    },
+    presenceFrameRef,
+    presenceRosterRef,
+  });
   useEffect(() => {
     divergenceDispatchRef.current = dispatchDivergence;
   }, [dispatchDivergence]);
@@ -969,7 +1015,8 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       applyReplacedShell(nextShell);
       setSampleDialogOpen(false);
       const loadedCount = nextShell.sections.reduce(
-        (total, section) => total + section.modules.reduce((count, module) => count + module.questions.length, 0),
+        (total, section) =>
+          total + section.modules.reduce((count, module) => count + module.questions.length, 0),
         0
       );
       setActivityNotice(`Loaded ${loadedCount} sample SAT questions into this draft.`);
@@ -1025,7 +1072,9 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
         // question column: leave the builder for its section.
         void (async () => {
           if (await flushBeforeRouteChange()) {
-            navigate(`${examWorkspacePath(examId, "settings")}?panel=${issue.path === "wordVault" ? "word-vault" : "scoring"}`);
+            navigate(
+              `${examWorkspacePath(examId, "settings")}?panel=${issue.path === "wordVault" ? "word-vault" : "scoring"}`
+            );
           }
         })();
         return;
@@ -1037,7 +1086,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
             section.modules.map((module) => ({
               moduleId: module.id,
               question: module.questions.find(
-                (question) => question.examQuestionId === destination.questionId,
+                (question) => question.examQuestionId === destination.questionId
               ),
             }))
           )
@@ -1054,7 +1103,16 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
       if (!targetModule) return;
       await selectModule(targetModule.id);
     },
-    [examId, flushBeforeRouteChange, navigate, requestField, selectModule, selectQuestion, setSelectedIds, shell]
+    [
+      examId,
+      flushBeforeRouteChange,
+      navigate,
+      requestField,
+      selectModule,
+      selectQuestion,
+      setSelectedIds,
+      shell,
+    ]
   );
 
   // Keyboard commands are a named surface, not a rule table buried in this
@@ -1083,14 +1141,17 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     setPendingRoute(path);
     void (async () => {
       try {
-        if (await flushBeforeRouteChange() && intent === routeIntentRef.current) await navigate(path);
+        if ((await flushBeforeRouteChange()) && intent === routeIntentRef.current)
+          await navigate(path);
       } finally {
         if (intent === routeIntentRef.current) setPendingRoute(null);
       }
     })();
   };
-  const pendingTab = (["questions", "delivery", "responses", "settings"] as ExamWorkspaceTab[])
-    .find((tab) => examWorkspacePath(examId, tab) === pendingRoute) ?? null;
+  const pendingTab =
+    (["questions", "delivery", "responses", "settings"] as ExamWorkspaceTab[]).find(
+      (tab) => examWorkspacePath(examId, tab) === pendingRoute
+    ) ?? null;
   const openCreateRoom = () => {
     // Unacknowledged edits are flushed first; the create-room hook re-checks the
     // same barrier at submit, so this only avoids opening over a failed save.
@@ -1113,7 +1174,9 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
         setCreateRoomOpen(false);
         const returnToDelivery = `${examWorkspacePath(examId, "delivery")}?${new URLSearchParams({ link: link.id })}`;
         if (chrome.showResponses) {
-          navigate(`/sat/sessions/${encodeURIComponent(link.scheduleId)}`, { state: { from: returnToDelivery, satCreatedRoom: link.scheduleId } });
+          navigate(`/sat/sessions/${encodeURIComponent(link.scheduleId)}`, {
+            state: { from: returnToDelivery, satCreatedRoom: link.scheduleId },
+          });
         } else {
           navigate(returnToDelivery);
         }
@@ -1121,11 +1184,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     />
   ) : null;
   const settingsSheet = settingsOpen ? (
-    <ExamSettingsSheet
-      examId={examId}
-      open
-      onClose={() => setSettingsOpen(false)}
-    />
+    <ExamSettingsSheet examId={examId} open onClose={() => setSettingsOpen(false)} />
   ) : null;
   const recoverySurfaces = (
     <>
@@ -1156,18 +1215,19 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     </>
   );
 
-  const wordVaultSheet = canOpenDraft && wordVaultOpen && wordVaultStatus ? (
-    <WordVaultImportSheet
-      key={examId}
-      open
-      examId={examId}
-      hasDraft={Boolean(wordVaultStatus.draftId)}
-      publishedVersions={wordVaultStatus.publishedVersions ?? []}
-      preferPublished
-      onClose={() => setWordVaultOpen(false)}
-      onSaved={handleWordVaultSaved}
-    />
-  ) : null;
+  const wordVaultSheet =
+    canOpenDraft && wordVaultOpen && wordVaultStatus ? (
+      <WordVaultImportSheet
+        key={examId}
+        open
+        examId={examId}
+        hasDraft={Boolean(wordVaultStatus.draftId)}
+        publishedVersions={wordVaultStatus.publishedVersions ?? []}
+        preferPublished
+        onClose={() => setWordVaultOpen(false)}
+        onSaved={handleWordVaultSaved}
+      />
+    ) : null;
   const moduleDestinationLabel =
     [selectedSection?.title, selectedModule?.title].filter(Boolean).join(" · ") || undefined;
   const handleModuleBatchImport = useCallback(
@@ -1322,7 +1382,8 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
           <ExamOverviewPane
             overview={examOverview}
             isMutating={
-              rowMutationBusy || createQuestion.isPending ||
+              rowMutationBusy ||
+              createQuestion.isPending ||
               duplicateQuestion.isPending ||
               reorderQuestions.isPending ||
               bulkQuestions.isPending ||
@@ -1368,7 +1429,7 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
             onOpenImport={() => setImportOpen(true)}
             onFilterChange={setFilter}
             onSelectQuestion={(questionId) => void selectQuestion(questionId)}
-            onDuplicateQuestion={(id)=>void handleDuplicate(id)}
+            onDuplicateQuestion={(id) => void handleDuplicate(id)}
             onRequestDelete={setDeleteTarget}
             onCreateQuestion={() => void handleCreateQuestion()}
             onToggleSelection={toggleSelection}
@@ -1401,445 +1462,607 @@ export function AuthoringWorkspace({ examId, examTitle, sectionScope = "full", c
     })();
     return (
       <>
-      <div
-        className="sat-product"
-        data-au-section={selectedSection?.sectionKey ?? "rw"}
-        data-authoring-realtime={authoringRealtime.connectionState}
-      >
-        <SpineLayout
-          header={
-            <ExamWorkspaceHeader
-              examTitle={examTitle}
-              lifecycle={chrome.lifecycle}
-              activeTab="questions"
-              pendingTab={pendingTab}
-              showResponses={chrome.showResponses}
-              onSelectTab={(tab) => {
-                // Tabs are pages (Back, refresh and links behave); Quick settings
-                // is the in-place sheet that keeps the author's question and text.
-                if (tab !== "questions" || pendingRoute) goAfterFlush(examWorkspacePath(examId, tab));
-              }}
-              onQuickSettings={() => setSettingsOpen("quick")}
-              onBack={() => goAfterFlush(satListReturnTarget("/sat/exams").to)}
-              contextLine={
-                [selectedSection?.title, selectedModule?.title].filter(Boolean).join(" · ") || null
-              }
-              saveSlot={
-                !coeditUiActive && draft ? (
-                  <SaveCluster
-                    transientSaved
-                    announce={false}
-                    status={combineSaveStatus(persistence.status, coeditSaveStatus)}
-                    lastSavedAt={persistence.lastSavedAt}
-                    diverged={Boolean(diverged) || Boolean(publishedFrozen)}
-                    onRetry={handleRetrySave}
-                    onReviewConflict={openReview}
+        <div
+          className="sat-product"
+          data-au-section={selectedSection?.sectionKey ?? "rw"}
+          data-authoring-realtime={authoringRealtime.connectionState}
+        >
+          <SpineLayout
+            header={
+              <ExamWorkspaceHeader
+                examTitle={examTitle}
+                lifecycle={chrome.lifecycle}
+                activeTab="questions"
+                pendingTab={pendingTab}
+                showResponses={chrome.showResponses}
+                onSelectTab={(tab) => {
+                  // Tabs are pages (Back, refresh and links behave); Quick settings
+                  // is the in-place sheet that keeps the author's question and text.
+                  if (tab !== "questions" || pendingRoute)
+                    goAfterFlush(examWorkspacePath(examId, tab));
+                }}
+                onQuickSettings={() => setSettingsOpen("quick")}
+                onBack={() => goAfterFlush(satListReturnTarget("/sat/exams").to)}
+                contextLine={
+                  [selectedSection?.title, selectedModule?.title].filter(Boolean).join(" · ") ||
+                  null
+                }
+                saveSlot={
+                  !coeditUiActive && draft ? (
+                    <SaveCluster
+                      transientSaved
+                      announce={false}
+                      status={combineSaveStatus(persistence.status, coeditSaveStatus)}
+                      lastSavedAt={persistence.lastSavedAt}
+                      diverged={Boolean(diverged) || Boolean(publishedFrozen)}
+                      onRetry={handleRetrySave}
+                      onReviewConflict={openReview}
+                    />
+                  ) : null
+                }
+                onPreview={() => goAfterFlush(`/sat/exams/${examId}/preview`)}
+                previewDisabled={!shell}
+                {...(shell.providerKey === "sat" && canOpenDraft
+                  ? {
+                      onDownloadExample: () => void downloadScoreReportExample(),
+                      downloadExampleBusy: exampleBusy,
+                    }
+                  : {})}
+                {...(chrome.canCreateSession ? { onCreateSession: () => openCreateRoom() } : {})}
+                issueCount={totalErrors}
+                onOpenIssues={() => {
+                  setQuestionListOpen(false);
+                  void openIssues();
+                }}
+                {...(canOpenDraft
+                  ? {
+                      importItems: [
+                        {
+                          id: "module-import",
+                          label: "Add questions to this module…",
+                          disabled: importRemaining === 0,
+                          onSelect: () => setImportOpen(true),
+                        },
+                        {
+                          id: "workbook-import",
+                          // Names the import, not a wholesale replacement: the
+                          // preview states exactly which modules and how many
+                          // questions change before anything is committed.
+                          label: "Import Excel workbook…",
+                          onSelect: () => void openWorkbookImport(),
+                        },
+                        // The SAT Word Vault is a separate workbook contract (its
+                        // own template, sheet and replacement rule), so it sits
+                        // past a divider rather than reading as a third exam format.
+                        ...(shell.providerKey === "sat"
+                          ? [
+                              {
+                                id: "word-vault-import",
+                                label: "Import vocabulary workbook…",
+                                separatorBefore: true,
+                                onSelect: () => void openWordVaultImport(),
+                              },
+                            ]
+                          : []),
+                      ],
+                    }
+                  : {})}
+                menuItems={[
+                  {
+                    id: "outline",
+                    label: "Question outline",
+                    current: railVisible && workspaceMode === "build",
+                    onSelect: toggleOutline,
+                  },
+                  {
+                    id: "overview",
+                    label: "Exam overview",
+                    current: workspaceMode === "overview",
+                    onSelect: () => {
+                      setQuestionListOpen(false);
+                      setWorkspaceMode("overview");
+                    },
+                  },
+                  {
+                    id: "issues",
+                    label: "Review issues" + (totalErrors > 0 ? " (" + totalErrors + ")" : ""),
+                    current: workspaceMode === "issues",
+                    onSelect: () => {
+                      setQuestionListOpen(false);
+                      void openIssues();
+                    },
+                  },
+                  {
+                    id: "sample",
+                    label: "Load sample exam…",
+                    separatorBefore: true,
+                    disabled: loadSampleExam.isPending,
+                    onSelect: () => setSampleDialogOpen(true),
+                  },
+                  {
+                    id: "shortcuts",
+                    label: "Keyboard shortcuts",
+                    separatorBefore: true,
+                    onSelect: () => setShortcutHelpOpen(true),
+                  },
+                ]}
+                collaborationSlot={
+                  !coeditUiActive && effectiveCapabilities.presence ? (
+                    <span className="flex items-center gap-2">
+                      {editorHere ? (
+                        <span
+                          className="text-xs text-muted-foreground"
+                          data-testid="editing-elsewhere-label"
+                          title={PRESENCE_COPY.editingThisQuestion(
+                            editorHere.displayName.trim() || "Another author"
+                          )}
+                        >
+                          {PRESENCE_COPY.editingThisQuestion(
+                            editorHere.displayName.trim() || "Another author"
+                          )}
+                        </span>
+                      ) : null}
+                      <CollaboratorStack
+                        occupants={presence.occupants}
+                        labelFor={labelForQuestion}
+                        onSelectQuestion={(id) => void selectQuestion(id)}
+                      />
+                    </span>
+                  ) : null
+                }
+              />
+            }
+            queue={railVisible ? spineQueue : null}
+            railWidth={rail.width}
+            onRailWidthChange={rail.setWidth}
+            inspector={
+              draft ? (
+                <Inspector
+                  open={
+                    inspectorOpen && (!inspectorModal || overlayStack.openSheet === "inspector")
+                  }
+                  modal={inspectorModal}
+                  question={draft}
+                  issues={selectedQuestionIssues}
+                  onChange={handleChange}
+                  onClose={closeInspector}
+                  readOnly={collaborationReadOnly}
+                />
+              ) : undefined
+            }
+            banner={
+              <>
+                {recoverySurfaces}
+                {navigationError ? (
+                  <AuthoringFeedbackBanner
+                    message={navigationError}
+                    tone={classifyWorkspaceNotice(navigationError)}
+                    role="alert"
+                    testId="workspace-notice-banner"
+                    onDismiss={() => setNavigationError(null)}
                   />
-                ) : null
-              }
-              onPreview={() => goAfterFlush(`/sat/exams/${examId}/preview`)}
-              previewDisabled={!shell}
-              {...(shell.providerKey === "sat" && canOpenDraft
-                ? {
-                    onDownloadExample: () => void downloadScoreReportExample(),
-                    downloadExampleBusy: exampleBusy,
+                ) : null}
+                {wordVaultFeedback}
+                {activityFeedback}
+                {activeRaceNotice ? (
+                  <div
+                    className={`${coeditUiActive && publishedFrozen ? "hidden" : ""} border-b px-5 py-2 text-center text-xs font-semibold text-destructive`}
+                  >
+                    {activeRaceNotice}
+                  </div>
+                ) : null}
+                {showLegacyDivergenceSurface && !noticeDismissed ? (
+                  <RemoteUpdateNotice
+                    remoteAuthorName={remoteAuthorName}
+                    questionLabel={selectedQuestionLabel}
+                    onReview={() => setConflictOpen(true)}
+                    onDismiss={() => setNoticeDismissed(true)}
+                    announce={false}
+                  />
+                ) : null}
+                {workbookSummary || workbookUndo?.available ? (
+                  <WorkbookImportUndoBanner
+                    summary={workbookSummary}
+                    issueCount={totalErrors}
+                    canUndo={Boolean(workbookUndo?.available)}
+                    busy={workbookUndoBusy}
+                    onUndo={() => void handleWorkbookUndo()}
+                    onReviewIssues={() => void openIssues()}
+                    onDismiss={() => {
+                      dismissWorkbookSummary();
+                      withdrawWorkbookUndo();
+                    }}
+                  />
+                ) : null}
+                <CollaborationLiveRegion
+                  // The route-level provider owns the single live region for the
+                  // exam workspace. Keep this fallback for isolated legacy
+                  // builder mounts and the existing prompt-only migration path.
+                  enabled={coeditUiActive && !workspaceCollaboration}
+                  participants={collaborationParticipants}
+                  connectionPhase={coeditSession?.connectionPhase}
+                  hasEstablishedConnection={coeditSession?.hasEstablishedConnection}
+                  lifecyclePhase={
+                    coeditSession?.lifecyclePhase ?? (publishedFrozen ? "frozen" : undefined)
                   }
-                : {})}
-              {...(chrome.canCreateSession ? { onCreateSession: () => openCreateRoom() } : {})}
-              issueCount={totalErrors}
-              onOpenIssues={() => {
-                setQuestionListOpen(false);
-                void openIssues();
+                  saveStatus={coeditDisplayStatus}
+                  recoveryIssue={
+                    !coeditRecovery ||
+                    coeditRecovery.published ||
+                    coeditRoomCleanlyEnded(coeditRecovery)
+                      ? null
+                      : coeditRecovery.issue
+                  }
+                />
+              </>
+            }
+          >
+            {selectedModule && selectedSection ? (
+              <QuestionCardStack
+                module={selectedModule}
+                sections={shell.sections}
+                classroomPlan={classroomPlan}
+                sectionTitle={selectedSection.title}
+                selectedQuestionId={selectedExamQuestionId}
+                isMutating={rowMutationBusy}
+                showModuleSwitcher={!(railVisible && workspaceMode === "build")}
+                onSelectModule={(moduleId) => void selectModule(moduleId)}
+                onSelectQuestion={(questionId, field) => {
+                  void selectQuestion(questionId).then((opened) => {
+                    if (opened && field) requestField(field);
+                  });
+                }}
+                onAddQuestion={() => void handleAddQuestion()}
+                {...(compactViewport
+                  ? { onOpenOutlineSheet: () => setQuestionListOpen(true) }
+                  : {
+                      outlineOpen: railVisible && workspaceMode === "build",
+                      onToggleOutline: toggleOutline,
+                    })}
+                {...(effectiveCapabilities.presence
+                  ? {
+                      presenceSlot: (examQuestionId: string) => (
+                        <QuestionPresenceBadge
+                          occupants={occupantsOf(presence.occupants, examQuestionId)}
+                        />
+                      ),
+                    }
+                  : {})}
+                activeCard={
+                  renderableDraft ? (
+                    <motion.div
+                      key={selectedExamQuestionId}
+                      initial={reduceMotion ? false : { opacity: 0.96 }}
+                      animate={{ opacity: 1 }}
+                      transition={spineMotion.question}
+                    >
+                      <SpineQuestionView
+                        question={renderableDraft}
+                        focusField={focusField}
+                        onOpenSettings={openInspector}
+                        isMutating={rowMutationBusy}
+                        onRequestDelete={() => setDeleteTarget(selectedExamQuestionId)}
+                        canMoveUp={selectedModuleIndex > 0}
+                        canMoveDown={Boolean(
+                          selectedModule &&
+                          selectedModuleIndex < selectedModule.questions.length - 1
+                        )}
+                        onMove={(direction) => {
+                          if (!selectedModule) return;
+                          const expected = selectedModule.questions.map((q) => q.examQuestionId);
+                          const next = [...expected];
+                          const i = selectedModuleIndex,
+                            j = i + direction;
+                          const from = next[i],
+                            to = next[j];
+                          if (!from || !to) return;
+                          next[i] = to;
+                          next[j] = from;
+                          void handleReorder(next, expected).catch(() => undefined);
+                        }}
+                        {...(selectedModuleIndex >= 0
+                          ? { questionNumber: selectedModuleIndex + 1 }
+                          : {})}
+                        readOnly={collaborationReadOnly}
+                        onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
+                        headerPresenceSlot={coeditHeaderPresenceSlot}
+                        headerSaveSlot={coeditHeaderSaveSlot}
+                        hideFooterSaveStatus={coeditUiActive}
+                        saveStatus={combineSaveStatus(persistence.status, coeditSaveStatus)}
+                        lastSavedAt={persistence.lastSavedAt}
+                        issues={selectedQuestionIssues}
+                        keepMetadataForNext={keepMetadataForNext}
+                        onKeepMetadataForNextChange={setKeepMetadataForNext}
+                        promptCollaboration={promptCollaboration}
+                        {...(workspaceCollaboration
+                          ? { fieldCollaboration: workspaceFieldCollaboration }
+                          : {})}
+                        {...(workspaceCollaboration
+                          ? { onLocalRichChange: handleLocalRichChange }
+                          : {})}
+                        onChange={handleChange}
+                        onSaveNow={() => void handleSaveNow()}
+                        onSaveAndNext={() => void handleSaveAndNext()}
+                        onRetrySave={handleRetrySave}
+                        // One Review behavior for both save-cluster sites. The footer
+                        // used to answer this click with a page message that told the
+                        // author to reload and retype work the app was already
+                        // holding, while the header opened the real surface.
+                        onReviewConflict={openReview}
+                        diverged={
+                          showLegacyDivergenceSurface || Boolean(publishedFrozen && !coeditUiActive)
+                        }
+                        onDuplicate={() => void handleDuplicate()}
+                        onDelete={() => handleDelete()}
+                        onPreview={() => setPreviewOpen(true)}
+                        onAddBelow={() => void handleAddQuestion()}
+                        addBelowDisabledReason={addDisabledReason}
+                        onIssueSelect={requestField}
+                      />
+                    </motion.div>
+                  ) : selectedExamQuestionId && questionQuery.error ? (
+                    <QuestionLoadError
+                      error={questionQuery.error}
+                      onRetry={() => void questionQuery.refetch()}
+                    />
+                  ) : selectedExamQuestionId && questionQuery.isPending ? (
+                    // The skeleton means ONLY "the request has not answered": a 200 that
+                    // the adoption rule declined is a named state above (held recovery,
+                    // protected work, stale data) and must never be re-rendered as
+                    // loading — that was the state machine hole that stranded a
+                    // successful question behind an indefinite skeleton.
+                    <EditorSkeleton />
+                  ) : selectedExamQuestionId ? (
+                    // Fail-safe for the impossible remainder — the query answered, but
+                    // no rule above rendered it. A successful request can never be an
+                    // indefinite skeleton, so this surfaces as an explicit retryable
+                    // error instead.
+                    <QuestionLoadError
+                      error={
+                        new Error(
+                          "The question loaded successfully but could not be opened. Try again, or reopen it from the question list."
+                        )
+                      }
+                      onRetry={() => void questionQuery.refetch()}
+                    />
+                  ) : null
+                }
+              />
+            ) : null}
+          </SpineLayout>
+          {conflictOpen && (baseDocument || remoteDocument) ? (
+            <ConflictResolver
+              open={conflictOpen}
+              base={baseDocument ?? remoteDocument!}
+              local={draft ?? baseDocument ?? remoteDocument!}
+              remote={remoteDocument ?? baseDocument!}
+              classifications={classifications}
+              remoteAuthorName={remoteAuthorName}
+              deletedRemotely={Boolean(divergence?.deletedRemotely)}
+              onUseLatest={(remote) => void handleUseLatest(remote)}
+              onKeepEditing={() => {
+                // Dismissing resolves nothing: stay diverged, keep the draft.
+                setConflictOpen(false);
+                setNoticeDismissed(true);
               }}
-              {...(canOpenDraft
-                ? {
-                    importItems: [
-                      {
-                        id: "module-import",
-                        label: "Add questions to this module…",
-                        disabled: importRemaining === 0,
-                        onSelect: () => setImportOpen(true),
-                      },
-                      {
-                        id: "workbook-import",
-                        // Names the import, not a wholesale replacement: the
-                        // preview states exactly which modules and how many
-                        // questions change before anything is committed.
-                        label: "Import Excel workbook…",
-                        onSelect: () => void openWorkbookImport(),
-                      },
-                      // The SAT Word Vault is a separate workbook contract (its
-                      // own template, sheet and replacement rule), so it sits
-                      // past a divider rather than reading as a third exam format.
-                      ...(shell.providerKey === "sat"
-                        ? [{
-                            id: "word-vault-import",
-                            label: "Import vocabulary workbook…",
-                            separatorBefore: true,
-                            onSelect: () => void openWordVaultImport(),
-                          }]
-                        : []),
-                    ],
-                  }
-                : {})}
-              menuItems={[
+              onCopyLocal={() => void copyMyWork()}
+              onClose={() => setConflictOpen(false)}
+              openerRef={conflictOpenerRef}
+            />
+          ) : null}
+          {selectedModule ? (
+            <QuestionJumpPalette
+              open={jumpPaletteOpen}
+              questions={selectedModule.questions}
+              selectedQuestionId={selectedExamQuestionId}
+              commands={[
                 {
-                  id: "outline",
-                  label: "Question outline",
-                  current: railVisible && workspaceMode === "build",
-                  onSelect: toggleOutline,
+                  id: "settings",
+                  label: "Open question settings",
+                  group: "Question",
+                  onSelect: openInspector,
+                  disabledReason: !draft ? "Select a question first" : undefined,
+                },
+                {
+                  id: "duplicate",
+                  label: "Duplicate question",
+                  group: "Question",
+                  onSelect: () => void handleDuplicate(),
+                  disabledReason: rowMutationBusy
+                    ? "Another operation is running"
+                    : !draft
+                      ? "Select a question first"
+                      : selectedModule.questions.length >= selectedModule.targetQuestionCount
+                        ? "Module is full"
+                        : undefined,
+                },
+                {
+                  id: "delete",
+                  label: "Delete question",
+                  group: "Question",
+                  onSelect: () => setDeleteTarget(selectedExamQuestionId),
+                  disabledReason: !draft
+                    ? "Select a question first"
+                    : rowMutationBusy
+                      ? "Another operation is running"
+                      : undefined,
+                },
+                ...([-1, 1] as const).map((direction) => ({
+                  id: direction === -1 ? "up" : "down",
+                  label: direction === -1 ? "Move question up" : "Move question down",
+                  group: "Question" as const,
+                  disabledReason: !draft
+                    ? "Select a question first"
+                    : rowMutationBusy
+                      ? "Another operation is running"
+                      : !selectedModule.questions[selectedModuleIndex + direction]
+                        ? "Already at module boundary"
+                        : undefined,
+                  onSelect: () => {
+                    const expected = selectedModule.questions.map((q) => q.examQuestionId),
+                      next = [...expected],
+                      i = selectedModuleIndex,
+                      j = i + direction;
+                    const from = next[i],
+                      to = next[j];
+                    if (!from || !to) return;
+                    next[i] = to;
+                    next[j] = from;
+                    void handleReorder(next, expected).catch(() => undefined);
+                  },
+                })),
+                {
+                  id: "question-preview",
+                  label: "Preview question",
+                  group: "Question",
+                  onSelect: () => setPreviewOpen(true),
+                  disabledReason: !draft ? "Select a question first" : undefined,
+                },
+                {
+                  id: "preview",
+                  label: "Preview exam",
+                  group: "Exam",
+                  onSelect: () => goAfterFlush(`/sat/exams/${examId}/preview`),
+                },
+                {
+                  id: "settings",
+                  label: "Exam settings",
+                  group: "Exam",
+                  onSelect: () => goAfterFlush(examWorkspacePath(examId, "settings")),
                 },
                 {
                   id: "overview",
                   label: "Exam overview",
-                  current: workspaceMode === "overview",
-                  onSelect: () => {
-                    setQuestionListOpen(false);
-                    setWorkspaceMode("overview");
-                  },
+                  group: "Exam",
+                  onSelect: () => setWorkspaceMode("overview"),
                 },
                 {
                   id: "issues",
-                  label: "Review issues" + (totalErrors > 0 ? " (" + totalErrors + ")" : ""),
-                  current: workspaceMode === "issues",
+                  label: "Review issues",
+                  group: "Exam",
+                  onSelect: () => void openIssues(),
+                },
+                {
+                  id: "navigator",
+                  label: "Open question navigator",
+                  group: "View",
                   onSelect: () => {
-                    setQuestionListOpen(false);
-                    void openIssues();
+                    setWorkspaceMode("build");
+                    if (compactViewport) setQuestionListOpen(true);
+                    else searchInputRef.current?.focus();
                   },
                 },
                 {
-                  id: "sample",
-                  label: "Load sample exam…",
-                  separatorBefore: true,
-                  disabled: loadSampleExam.isPending,
-                  onSelect: () => setSampleDialogOpen(true),
-                },
-                {
-                  id: "shortcuts",
+                  id: "help",
                   label: "Keyboard shortcuts",
-                  separatorBefore: true,
+                  group: "View",
                   onSelect: () => setShortcutHelpOpen(true),
                 },
               ]}
-              collaborationSlot={
-                !coeditUiActive && effectiveCapabilities.presence ? (
-                  <span className="flex items-center gap-2">
-                    {editorHere ? (
-                      <span
-                        className="text-xs text-muted-foreground"
-                        data-testid="editing-elsewhere-label"
-                        title={PRESENCE_COPY.editingThisQuestion(
-                          editorHere.displayName.trim() || "Another author"
-                        )}
-                      >
-                        {PRESENCE_COPY.editingThisQuestion(
-                          editorHere.displayName.trim() || "Another author"
-                        )}
-                      </span>
-                    ) : null}
-                    <CollaboratorStack
-                      occupants={presence.occupants}
-                      labelFor={labelForQuestion}
-                      onSelectQuestion={(id) => void selectQuestion(id)}
-                    />
-                  </span>
-                ) : null
-              }
+              onSelect={(questionId) => {
+                setJumpPaletteOpen(false);
+                void selectQuestion(questionId);
+              }}
+              onClose={() => setJumpPaletteOpen(false)}
             />
-          }
-          queue={railVisible ? spineQueue : null}
-          railWidth={rail.width}
-          onRailWidthChange={rail.setWidth}
-          inspector={draft?<Inspector open={inspectorOpen&&(!inspectorModal||overlayStack.openSheet==='inspector')} modal={inspectorModal} question={draft} issues={selectedQuestionIssues} onChange={handleChange} onClose={closeInspector} readOnly={collaborationReadOnly}/>:undefined}
-          banner={
-            <>
-              {recoverySurfaces}
-              {navigationError ? (
-                <AuthoringFeedbackBanner
-                  message={navigationError}
-                  tone={classifyWorkspaceNotice(navigationError)}
-                  role="alert"
-                  testId="workspace-notice-banner"
-                  onDismiss={() => setNavigationError(null)}
-                />
-              ) : null}
-              {wordVaultFeedback}
-              {activityFeedback}
-              {activeRaceNotice ? (
-                <div className={`${coeditUiActive && publishedFrozen ? "hidden" : ""} border-b px-5 py-2 text-center text-xs font-semibold text-destructive`}>
-                  {activeRaceNotice}
-                </div>
-              ) : null}
-              {showLegacyDivergenceSurface && !noticeDismissed ? (
-                <RemoteUpdateNotice
-                  remoteAuthorName={remoteAuthorName}
-                  questionLabel={selectedQuestionLabel}
-                  onReview={() => setConflictOpen(true)}
-                  onDismiss={() => setNoticeDismissed(true)}
-                  announce={false}
-                />
-              ) : null}
-              {workbookSummary || workbookUndo?.available ? (
-                <WorkbookImportUndoBanner
-                  summary={workbookSummary}
-                  issueCount={totalErrors}
-                  canUndo={Boolean(workbookUndo?.available)}
-                  busy={workbookUndoBusy}
-                  onUndo={() => void handleWorkbookUndo()}
-                  onReviewIssues={() => void openIssues()}
-                  onDismiss={() => {
-                    dismissWorkbookSummary();
-                    withdrawWorkbookUndo();
-                  }}
-                />
-              ) : null}
-              <CollaborationLiveRegion
-                // The route-level provider owns the single live region for the
-                // exam workspace. Keep this fallback for isolated legacy
-                // builder mounts and the existing prompt-only migration path.
-                enabled={coeditUiActive && !workspaceCollaboration}
-                participants={collaborationParticipants}
-                connectionPhase={coeditSession?.connectionPhase}
-                hasEstablishedConnection={coeditSession?.hasEstablishedConnection}
-                lifecyclePhase={coeditSession?.lifecyclePhase ?? (publishedFrozen ? "frozen" : undefined)}
-                saveStatus={coeditDisplayStatus}
-                recoveryIssue={
-                  !coeditRecovery || coeditRecovery.published || coeditRoomCleanlyEnded(coeditRecovery)
-                    ? null
-                    : coeditRecovery.issue
-                }
-              />
-            </>
-          }
-        >
-          {selectedModule && selectedSection ? (
-          <QuestionCardStack
-            module={selectedModule}
-            sections={shell.sections}
-            classroomPlan={classroomPlan}
-            sectionTitle={selectedSection.title}
-            selectedQuestionId={selectedExamQuestionId}
-            isMutating={rowMutationBusy}
-            showModuleSwitcher={!(railVisible && workspaceMode === "build")}
-            onSelectModule={(moduleId) => void selectModule(moduleId)}
-            onSelectQuestion={(questionId, field) => {
-              void selectQuestion(questionId).then((opened) => {
-                if (opened && field) requestField(field);
-              });
-            }}
-            onAddQuestion={() => void handleAddQuestion()}
-            {...(compactViewport
-              ? { onOpenOutlineSheet: () => setQuestionListOpen(true) }
-              : { outlineOpen: railVisible && workspaceMode === "build", onToggleOutline: toggleOutline })}
-            {...(effectiveCapabilities.presence
-              ? {
-                  presenceSlot: (examQuestionId: string) => (
-                    <QuestionPresenceBadge occupants={occupantsOf(presence.occupants, examQuestionId)} />
-                  ),
-                }
-              : {})}
-            activeCard={
-          renderableDraft ? (
-              <motion.div
-                key={selectedExamQuestionId}
-                initial={reduceMotion ? false : { opacity: 0.96 }}
-                animate={{ opacity: 1 }}
-                transition={spineMotion.question}
-              >
-                <SpineQuestionView
-                  question={renderableDraft}
-                  focusField={focusField}
-                  onOpenSettings={openInspector}
-                  isMutating={rowMutationBusy}
-                  onRequestDelete={()=>setDeleteTarget(selectedExamQuestionId)}
-                  canMoveUp={selectedModuleIndex>0}
-                  canMoveDown={Boolean(selectedModule && selectedModuleIndex<selectedModule.questions.length-1)}
-                  onMove={direction=>{if(!selectedModule)return;const expected=selectedModule.questions.map(q=>q.examQuestionId);const next=[...expected];const i=selectedModuleIndex,j=i+direction;const from=next[i],to=next[j];if(!from||!to)return;next[i]=to;next[j]=from;void handleReorder(next,expected).catch(()=>undefined);}}
-                  {...(selectedModuleIndex >= 0 ? { questionNumber: selectedModuleIndex + 1 } : {})}
-                  readOnly={collaborationReadOnly}
-                  onOpenShortcutHelp={() => setShortcutHelpOpen(true)}
-                  headerPresenceSlot={coeditHeaderPresenceSlot}
-                  headerSaveSlot={coeditHeaderSaveSlot}
-                  hideFooterSaveStatus={coeditUiActive}
-                  saveStatus={combineSaveStatus(persistence.status, coeditSaveStatus)}
-                  lastSavedAt={persistence.lastSavedAt}
-                  issues={selectedQuestionIssues}
-                  keepMetadataForNext={keepMetadataForNext}
-                  onKeepMetadataForNextChange={setKeepMetadataForNext}
-                  promptCollaboration={promptCollaboration}
-                  {...(workspaceCollaboration ? { fieldCollaboration: workspaceFieldCollaboration } : {})}
-                  {...(workspaceCollaboration ? { onLocalRichChange: handleLocalRichChange } : {})}
-                  onChange={handleChange}
-                  onSaveNow={() => void handleSaveNow()}
-                  onSaveAndNext={() => void handleSaveAndNext()}
-                  onRetrySave={handleRetrySave}
-                  // One Review behavior for both save-cluster sites. The footer
-                  // used to answer this click with a page message that told the
-                  // author to reload and retype work the app was already
-                  // holding, while the header opened the real surface.
-                  onReviewConflict={openReview}
-                  diverged={showLegacyDivergenceSurface || Boolean(publishedFrozen && !coeditUiActive)}
-                  onDuplicate={() => void handleDuplicate()}
-                  onDelete={() => handleDelete()}
-                  onPreview={() => setPreviewOpen(true)}
-                  onAddBelow={() => void handleAddQuestion()}
-                  addBelowDisabledReason={addDisabledReason}
-                  onIssueSelect={requestField}
-                />
-              </motion.div>
-          ) : selectedExamQuestionId && questionQuery.error ? (
-            <QuestionLoadError
-              error={questionQuery.error}
-              onRetry={() => void questionQuery.refetch()}
-            />
-          ) : selectedExamQuestionId && questionQuery.isPending ? (
-            // The skeleton means ONLY "the request has not answered": a 200 that
-            // the adoption rule declined is a named state above (held recovery,
-            // protected work, stale data) and must never be re-rendered as
-            // loading — that was the state machine hole that stranded a
-            // successful question behind an indefinite skeleton.
-            <EditorSkeleton />
-          ) : selectedExamQuestionId ? (
-            // Fail-safe for the impossible remainder — the query answered, but
-            // no rule above rendered it. A successful request can never be an
-            // indefinite skeleton, so this surfaces as an explicit retryable
-            // error instead.
-            <QuestionLoadError
-              error={new Error(
-                "The question loaded successfully but could not be opened. Try again, or reopen it from the question list."
-              )}
-              onRetry={() => void questionQuery.refetch()}
-            />
-          ) : null
-            }
-          />
           ) : null}
-        </SpineLayout>
-        {conflictOpen && (baseDocument || remoteDocument) ? (
-          <ConflictResolver
-            open={conflictOpen}
-            base={baseDocument ?? remoteDocument!}
-            local={draft ?? baseDocument ?? remoteDocument!}
-            remote={remoteDocument ?? baseDocument!}
-            classifications={classifications}
-            remoteAuthorName={remoteAuthorName}
-            deletedRemotely={Boolean(divergence?.deletedRemotely)}
-            onUseLatest={(remote) => void handleUseLatest(remote)}
-            onKeepEditing={() => {
-              // Dismissing resolves nothing: stay diverged, keep the draft.
-              setConflictOpen(false);
-              setNoticeDismissed(true);
+          <AuthoringConfirmDialog
+            open={deleteTarget !== null}
+            title="Delete this question?"
+            description="This removes the selected question from its SAT module. Other questions are unchanged."
+            confirmLabel="Delete question"
+            destructive
+            busy={rowMutationBusy}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => {
+              const target = deleteTarget;
+              if (target)
+                void handleDelete(target).then((ok) => {
+                  if (ok) setDeleteTarget(null);
+                });
             }}
-            onCopyLocal={() => void copyMyWork()}
-            onClose={() => setConflictOpen(false)}
-            openerRef={conflictOpenerRef}
           />
-        ) : null}
-        {selectedModule ? (
-          <QuestionJumpPalette
-            open={jumpPaletteOpen}
-            questions={selectedModule.questions}
-            selectedQuestionId={selectedExamQuestionId}
-            commands={[
-              {id:'settings',label:'Open question settings',group:'Question',onSelect:openInspector,disabledReason:!draft?'Select a question first':undefined},
-              {id:'duplicate',label:'Duplicate question',group:'Question',onSelect:()=>void handleDuplicate(),disabledReason:rowMutationBusy?'Another operation is running':!draft?'Select a question first':selectedModule.questions.length>=selectedModule.targetQuestionCount?'Module is full':undefined},
-              {id:'delete',label:'Delete question',group:'Question',onSelect:()=>setDeleteTarget(selectedExamQuestionId),disabledReason:!draft?'Select a question first':rowMutationBusy?'Another operation is running':undefined},
-              ...([-1,1] as const).map(direction=>({id:direction===-1?'up':'down',label:direction===-1?'Move question up':'Move question down',group:'Question' as const,disabledReason:!draft?'Select a question first':rowMutationBusy?'Another operation is running':!selectedModule.questions[selectedModuleIndex+direction]?'Already at module boundary':undefined,onSelect:()=>{const expected=selectedModule.questions.map(q=>q.examQuestionId),next=[...expected],i=selectedModuleIndex,j=i+direction;const from=next[i],to=next[j];if(!from||!to)return;next[i]=to;next[j]=from;void handleReorder(next,expected).catch(()=>undefined);}})),
-              {id:'question-preview',label:'Preview question',group:'Question',onSelect:()=>setPreviewOpen(true),disabledReason:!draft?'Select a question first':undefined},
-              {id:'preview',label:'Preview exam',group:'Exam',onSelect:()=>goAfterFlush(`/sat/exams/${examId}/preview`)},
-              {id:'settings',label:'Exam settings',group:'Exam',onSelect:()=>goAfterFlush(examWorkspacePath(examId,'settings'))},
-              {id:'overview',label:'Exam overview',group:'Exam',onSelect:()=>setWorkspaceMode('overview')},
-              {id:'issues',label:'Review issues',group:'Exam',onSelect:()=>void openIssues()},
-              {id:'navigator',label:'Open question navigator',group:'View',onSelect:()=>{setWorkspaceMode('build');if(compactViewport)setQuestionListOpen(true);else searchInputRef.current?.focus();}},
-              {id:'help',label:'Keyboard shortcuts',group:'View',onSelect:()=>setShortcutHelpOpen(true)},
-            ]}
-            onSelect={(questionId) => {
-              setJumpPaletteOpen(false);
-              void selectQuestion(questionId);
+          <ShortcutHelpDialog open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
+          {compactViewport ? (
+            <SpineQueueSheet
+              open={questionListOpen}
+              issuesMode={workspaceMode === "issues"}
+              onOpenChange={setQuestionListOpen}
+              onCaptureOpener={() => {
+                if (document.activeElement instanceof HTMLElement) {
+                  questionSheetFocusRef.current = document.activeElement;
+                }
+              }}
+              onRestoreOpener={() => {
+                const opener = questionSheetFocusRef.current;
+                questionSheetFocusRef.current = null;
+                restoreAuthoringFocus(opener);
+              }}
+            >
+              {spineQueue}
+            </SpineQueueSheet>
+          ) : null}
+          <SpinePreviewSheet
+            open={previewOpen}
+            question={draft}
+            saveStatus={persistence.status}
+            onOpenChange={(next) => {
+              if (!next) setPreviewOpen(false);
             }}
-            onClose={() => setJumpPaletteOpen(false)}
-          />
-        ) : null}
-        <AuthoringConfirmDialog open={deleteTarget!==null} title="Delete this question?" description="This removes the selected question from its SAT module. Other questions are unchanged." confirmLabel="Delete question" destructive busy={rowMutationBusy} onCancel={()=>setDeleteTarget(null)} onConfirm={()=>{const target=deleteTarget;if(target)void handleDelete(target).then(ok=>{if(ok)setDeleteTarget(null);});}}/>
-        <ShortcutHelpDialog open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
-        {compactViewport ? (
-          <SpineQueueSheet
-            open={questionListOpen}
-            issuesMode={workspaceMode === "issues"}
-            onOpenChange={setQuestionListOpen}
             onCaptureOpener={() => {
               if (document.activeElement instanceof HTMLElement) {
-                questionSheetFocusRef.current = document.activeElement;
+                inspectorSheetFocusRef.current = document.activeElement;
               }
             }}
             onRestoreOpener={() => {
-              const opener = questionSheetFocusRef.current;
-              questionSheetFocusRef.current = null;
+              const opener = inspectorSheetFocusRef.current;
+              inspectorSheetFocusRef.current = null;
               restoreAuthoringFocus(opener);
             }}
-          >
-            {spineQueue}
-          </SpineQueueSheet>
-        ) : null}
-        <SpinePreviewSheet
-          open={previewOpen}
-          question={draft}
-          saveStatus={persistence.status}
-          onOpenChange={(next) => {
-            if (!next) setPreviewOpen(false);
-          }}
-          onCaptureOpener={() => {
-            if (document.activeElement instanceof HTMLElement) {
-              inspectorSheetFocusRef.current = document.activeElement;
-            }
-          }}
-          onRestoreOpener={() => {
-            const opener = inspectorSheetFocusRef.current;
-            inspectorSheetFocusRef.current = null;
-            restoreAuthoringFocus(opener);
-          }}
-        />
-        <QuestionImportSheet
-          open={importOpen}
-          sectionKey={selectedSection?.sectionKey ?? "reading-writing"}
-          remainingCapacity={importRemaining}
-          {...(moduleDestinationLabel ? { destinationLabel: moduleDestinationLabel } : {})}
-          isImporting={batchCreate.isPending}
-          onClose={() => {
-            if (!batchCreate.isPending) setImportOpen(false);
-          }}
-          onImport={handleModuleBatchImport}
-        />
-        {workbookBaseline ? (
-          <SatWorkbookImportSheet
-            open={workbookImportOpen}
-            examId={examId}
-            shell={workbookBaseline}
-            existingQuestionCount={totalAuthored}
-            onClose={closeWorkbookImport}
-            onCommitted={handleWorkbookCommitted}
           />
-        ) : null}
-        {wordVaultSheet}
-        <SampleExamLoadDialog
-          open={sampleDialogOpen}
-          busy={loadSampleExam.isPending}
-          existingQuestionCount={totalAuthored}
-          onCancel={() => {
-            if (!loadSampleExam.isPending) setSampleDialogOpen(false);
-          }}
-          onConfirm={() => void handleLoadSampleExam()}
-        />
-        {settingsSheet}
-      </div>
-      {createRoomFlow}
+          <QuestionImportSheet
+            open={importOpen}
+            sectionKey={selectedSection?.sectionKey ?? "reading-writing"}
+            remainingCapacity={importRemaining}
+            {...(moduleDestinationLabel ? { destinationLabel: moduleDestinationLabel } : {})}
+            isImporting={batchCreate.isPending}
+            onClose={() => {
+              if (!batchCreate.isPending) setImportOpen(false);
+            }}
+            onImport={handleModuleBatchImport}
+          />
+          {workbookBaseline ? (
+            <SatWorkbookImportSheet
+              open={workbookImportOpen}
+              examId={examId}
+              shell={workbookBaseline}
+              existingQuestionCount={totalAuthored}
+              onClose={closeWorkbookImport}
+              onCommitted={handleWorkbookCommitted}
+            />
+          ) : null}
+          {wordVaultSheet}
+          <SampleExamLoadDialog
+            open={sampleDialogOpen}
+            busy={loadSampleExam.isPending}
+            existingQuestionCount={totalAuthored}
+            onCancel={() => {
+              if (!loadSampleExam.isPending) setSampleDialogOpen(false);
+            }}
+            onConfirm={() => void handleLoadSampleExam()}
+          />
+          {settingsSheet}
+        </div>
+        {createRoomFlow}
       </>
     );
   }
 }
 
 function classifyWorkspaceNotice(message: string): "success" | "warning" | "danger" {
-  if (/copied to the clipboard|added to the shared draft|device draft was discarded/i.test(message)) {
+  if (
+    /copied to the clipboard|added to the shared draft|device draft was discarded/i.test(message)
+  ) {
     return "success";
   }
   if (/recovered unsaved changes/i.test(message)) {
@@ -1877,7 +2100,10 @@ function PublishedExamWorkspaceSurface({
 }) {
   const versionLabel = `Version ${target.versionNumber}`;
   return (
-    <div className="sat-product min-h-screen bg-au-canvas text-slate-950" data-sat-authoring-state="published-receipt">
+    <div
+      className="sat-product min-h-screen bg-au-canvas text-slate-950"
+      data-sat-authoring-state="published-receipt"
+    >
       <ExamWorkspaceHeader
         examTitle={examTitle}
         lifecycle={{
@@ -1892,22 +2118,35 @@ function PublishedExamWorkspaceSurface({
         onBack={() => onNavigate(satListReturnTarget("/sat/exams").to)}
         onCreateSession={onCreateSession}
         onCreateSessionRef={roomButtonRef}
-        importItems={canOpenDraft ? [{
-          id: "word-vault-import",
-          label: "Import vocabulary workbook…",
-          onSelect: onImportWordVault,
-        }] : []}
+        importItems={
+          canOpenDraft
+            ? [
+                {
+                  id: "word-vault-import",
+                  label: "Import vocabulary workbook…",
+                  onSelect: onImportWordVault,
+                },
+              ]
+            : []
+        }
       />
       <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-8 sm:px-6">
-        <section className="authoring-surface max-w-2xl p-6 sm:p-8" aria-labelledby="published-receipt-title">
+        <section
+          className="authoring-surface max-w-2xl p-6 sm:p-8"
+          aria-labelledby="published-receipt-title"
+        >
           <p role="status" aria-live="polite" className="text-sm font-semibold text-green-800">
             Your exam is saved and ready for rooms.
           </p>
-          <h2 id="published-receipt-title" className="mt-2 text-xl font-semibold tracking-tight text-slate-950">
+          <h2
+            id="published-receipt-title"
+            className="mt-2 text-xl font-semibold tracking-tight text-slate-950"
+          >
             Create a room or continue editing
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            A new room uses your latest saved exam. Existing rooms keep the version they were created with (currently {versionLabel}).
+            A new room uses your latest saved exam. Existing rooms keep the version they were
+            created with (currently {versionLabel}).
           </p>
           {canOpenDraft ? (
             <button

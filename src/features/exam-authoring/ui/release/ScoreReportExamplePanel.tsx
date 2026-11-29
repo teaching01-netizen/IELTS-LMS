@@ -36,15 +36,22 @@ export function ScoreReportExamplePanel({ examId }: { examId: string }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h3 id="sat-score-report-example-title" className="font-semibold">Score report example</h3>
+          <h3 id="sat-score-report-example-title" className="font-semibold">
+            Score report example
+          </h3>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            A sample of this exam’s student report: every question marked correct, with the answer key and The Word
-            Vault. Built from the current draft, or the published version when no draft is open.
+            A sample of this exam’s student report: every question marked correct, with the answer
+            key and The Word Vault. Built from the current draft, or the published version when no
+            draft is open.
           </p>
         </div>
         <SatButton variant="secondary" disabled={busy} onClick={() => void download()}>
           {busy ? (
-            <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            <LoaderCircle
+              size={16}
+              className="animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
           ) : (
             <Download size={16} aria-hidden="true" />
           )}

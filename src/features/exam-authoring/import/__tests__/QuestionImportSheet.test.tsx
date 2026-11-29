@@ -6,9 +6,7 @@ const HEADER = "Prompt\tA\tB\tC\tD\tCorrect\tDomain\tSkill\tDifficulty\n";
 const validRow = (n: number) =>
   `Question ${n}\tA1\tB1\tC1\tD1\tA\tinformation-and-ideas\tCentral Ideas and Details\tmedium\n`;
 
-function renderSheet(
-  overrides: Partial<React.ComponentProps<typeof QuestionImportSheet>> = {}
-) {
+function renderSheet(overrides: Partial<React.ComponentProps<typeof QuestionImportSheet>> = {}) {
   const onImport = vi.fn().mockResolvedValue(undefined);
   render(
     <QuestionImportSheet

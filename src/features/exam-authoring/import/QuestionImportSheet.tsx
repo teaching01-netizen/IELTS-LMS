@@ -82,9 +82,7 @@ export function QuestionImportSheet({
     try {
       await onImport(result.drafts);
     } catch (error) {
-      setRuntimeError(
-        error instanceof Error ? error.message : "Questions could not be imported."
-      );
+      setRuntimeError(error instanceof Error ? error.message : "Questions could not be imported.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -106,7 +104,8 @@ export function QuestionImportSheet({
             Import questions into {destination}
           </h2>
           <p className="mt-1 text-xs leading-5 text-slate-600">
-            Paste from Excel / Google Sheets or choose a CSV/TSV file. Questions are appended to this module; existing questions are not changed. The import is all-or-nothing.
+            Paste from Excel / Google Sheets or choose a CSV/TSV file. Questions are appended to
+            this module; existing questions are not changed. The import is all-or-nothing.
           </p>
         </div>
         <button
@@ -123,7 +122,10 @@ export function QuestionImportSheet({
       <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[1.2fr_0.8fr]">
         <div className="flex min-h-0 flex-col border-r border-au-separator p-4">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <label htmlFor="sat-question-import-data" className="text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="sat-question-import-data"
+              className="text-xs font-semibold text-slate-700"
+            >
               Spreadsheet data
             </label>
             <label
@@ -189,7 +191,8 @@ export function QuestionImportSheet({
             <div className="mt-3 flex gap-2 rounded-[12px] bg-au-danger-tint p-3 text-xs leading-5 text-au-danger-text">
               <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
-                This module has room for {pluralQuestions(remainingCapacity)}, but {validCount} valid rows are ready.
+                This module has room for {pluralQuestions(remainingCapacity)}, but {validCount}{" "}
+                valid rows are ready.
               </span>
             </div>
           ) : null}
@@ -235,9 +238,13 @@ export function QuestionImportSheet({
               </p>
             )}
             {validCount > 0 ? (
-              <ul aria-label="Ready questions preview" className="mt-3 divide-y divide-au-separator overflow-hidden rounded-[12px] border border-au-separator bg-au-surface">
+              <ul
+                aria-label="Ready questions preview"
+                className="mt-3 divide-y divide-au-separator overflow-hidden rounded-[12px] border border-au-separator bg-au-surface"
+              >
                 {result.drafts.slice(0, 20).map((draft, index) => {
-                  const promptText = plainTextFromContent(draft.prompt).trim() || "Untitled question";
+                  const promptText =
+                    plainTextFromContent(draft.prompt).trim() || "Untitled question";
                   const keyBadge =
                     draft.answer.kind === "single_choice"
                       ? draft.answer.correctOptionId
@@ -245,7 +252,10 @@ export function QuestionImportSheet({
                         : "Multiple choice"
                       : `Response: ${draft.answer.acceptedResponses[0] ?? "numeric"}`;
                   return (
-                    <li key={index} className="flex items-start justify-between gap-2.5 px-3 py-2 text-xs">
+                    <li
+                      key={index}
+                      className="flex items-start justify-between gap-2.5 px-3 py-2 text-xs"
+                    >
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-slate-900">
                           <span className="mr-1.5 tabular-nums text-slate-400">#{index + 1}</span>
@@ -253,7 +263,9 @@ export function QuestionImportSheet({
                         </p>
                         <p className="mt-0.5 truncate text-[11px] capitalize text-slate-500">
                           {draft.metadata.difficulty}
-                          {draft.metadata.domain ? ` · ${draft.metadata.domain.replace(/-/g, " ")}` : ""}
+                          {draft.metadata.domain
+                            ? ` · ${draft.metadata.domain.replace(/-/g, " ")}`
+                            : ""}
                         </p>
                       </div>
                       <span className="shrink-0 rounded-md bg-au-fill px-2 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -272,7 +284,7 @@ export function QuestionImportSheet({
         <span id="sat-question-import-hint" className="text-xs text-slate-600" aria-live="polite">
           {pending
             ? "Importing… keep this window open."
-            : disabledReason ?? "Excluded rows are never sent to the server."}
+            : (disabledReason ?? "Excluded rows are never sent to the server.")}
         </span>
         <div className="flex gap-2">
           <button
@@ -292,7 +304,11 @@ export function QuestionImportSheet({
           >
             {pending ? (
               <>
-                <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <LoaderCircle
+                  size={14}
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
                 Importing…
               </>
             ) : (

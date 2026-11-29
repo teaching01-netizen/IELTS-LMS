@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CheckCircle2, LoaderCircle } from "lucide-react";
 import { ApiError } from "../../../../shared/api-client/errors";
-import { useClassroomPlan, useScoreConverter, useSetScoreConverter } from "../../api/assessmentQueries";
+import {
+  useClassroomPlan,
+  useScoreConverter,
+  useSetScoreConverter,
+} from "../../api/assessmentQueries";
 import { SectionHeading } from "./releaseChrome";
 import { releaseSurfaceClass } from "./releaseUi";
 
-const SECTION_LABEL: Record<string, string> = { "reading-writing": "Reading and Writing", math: "Math" };
+const SECTION_LABEL: Record<string, string> = {
+  "reading-writing": "Reading and Writing",
+  math: "Math",
+};
 
 /**
  * Versioned estimated-score converter of the draft (docs/sat-result.md §1–2).
@@ -112,13 +119,26 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
           ))}
         </dl>
       ) : (
-        <p className="mt-4 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]">No converter: raw scores only.</p>
+        <p className="mt-4 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]">
+          No converter: raw scores only.
+        </p>
       )}
       <div className="mt-4 flex flex-wrap gap-3">
         {isRawOnly ? null : (
-          <label htmlFor={inputId} className={`sat-btn sat-btn--secondary sat-press focus-within:ring-2 focus-within:ring-[var(--sat-staff-accent,#0071e3)] ${uploadDisabled ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
+          <label
+            htmlFor={inputId}
+            className={`sat-btn sat-btn--secondary sat-press focus-within:ring-2 focus-within:ring-[var(--sat-staff-accent,#0071e3)] ${uploadDisabled ? "pointer-events-none opacity-50" : "cursor-pointer"}`}
+          >
             {uploadLabel}
-            <input id={inputId} type="file" accept=".json,application/json" aria-label={uploadLabel} className="sr-only" disabled={uploadDisabled} onChange={(event) => void upload(event)} />
+            <input
+              id={inputId}
+              type="file"
+              accept=".json,application/json"
+              aria-label={uploadLabel}
+              className="sr-only"
+              disabled={uploadDisabled}
+              onChange={(event) => void upload(event)}
+            />
           </label>
         )}
         {converter ? (
@@ -138,18 +158,31 @@ export function ScoreConverterPanel({ examId, canEdit }: { examId: string; canEd
         ) : null}
       </div>
       {save.isPending ? (
-        <p role="status" className="mt-2 flex items-center gap-1.5 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]">
-          <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        <p
+          role="status"
+          className="mt-2 flex items-center gap-1.5 text-[14px] leading-5 text-[var(--sat-staff-text-secondary,#515154)]"
+        >
+          <LoaderCircle
+            size={14}
+            className="animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
           {lastAction === "remove" ? "Removing converter…" : "Saving converter…"}
         </p>
       ) : savedNotice && !(fileError ?? saveError) ? (
-        <p role="status" className="mt-2 flex items-center gap-1.5 text-[14px] font-medium leading-5 text-au-success-text">
+        <p
+          role="status"
+          className="mt-2 flex items-center gap-1.5 text-[14px] font-medium leading-5 text-au-success-text"
+        >
           <CheckCircle2 size={15} aria-hidden="true" />
           {savedNotice}
         </p>
       ) : null}
-      {fileError ?? saveError ? (
-        <p role="alert" className="mt-2 text-[14px] leading-5 text-[var(--sat-staff-danger,#d70015)]">
+      {(fileError ?? saveError) ? (
+        <p
+          role="alert"
+          className="mt-2 text-[14px] leading-5 text-[var(--sat-staff-danger,#d70015)]"
+        >
           {fileError ?? saveError}
         </p>
       ) : null}
