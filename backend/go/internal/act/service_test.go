@@ -110,7 +110,8 @@ func TestListScienceReportsUsesEffectiveProviderPredicate(t *testing.T) {
 		"release_status",
 	}).AddRow("attempt-1", "schedule-1", "student-1", "Alice", "1", "1", "100", "ready_to_release"))
 
-	reports, err := NewService(db, nil).ListScienceReports(context.Background(), ReportFilter{
+	actor := auth.NewActorContext("admin-1", auth.RoleAdmin)
+	reports, err := NewService(db, nil).ListScienceReports(context.Background(), actor, ReportFilter{
 		ScheduleID: "schedule-1",
 		Limit:      10,
 	})

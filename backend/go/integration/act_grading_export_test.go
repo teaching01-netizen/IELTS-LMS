@@ -9,7 +9,9 @@ import (
 
 	"example.com/ielts-proctoring/internal/act"
 	"example.com/ielts-proctoring/internal/auth"
+	"example.com/ielts-proctoring/internal/exams"
 	"example.com/ielts-proctoring/internal/grading"
+	"example.com/ielts-proctoring/internal/platform/apperrors"
 	"example.com/ielts-proctoring/internal/platform/tx"
 	"example.com/ielts-proctoring/internal/results"
 	"example.com/ielts-proctoring/internal/terminalization"
@@ -117,6 +119,34 @@ func TestACTTerminalizationProjectionOverrideExport(t *testing.T) {
 		t.Fatalf("initial ACT detail = %+v", detail)
 	}
 
+	graderID := uuid.NewString()
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO schedule_staff_assignments (id, schedule_id, actor_id, user_id, role, granted_by)
+		VALUES (?, ?, ?, ?, 'grader', ?)`, uuid.NewString(), ids.scheduleID, graderID, graderID, ids.ownerID); err != nil {
+		t.Fatalf("assign ACT schedule: %v", err)
+	}
+	for _, tc := range []struct {
+		name  string
+		actor auth.ActorContext
+		want  int
+	}{
+		{"admin", admin, 1},
+		{"assigned grader", auth.NewActorContext(graderID, auth.RoleGrader).WithOrgID(ids.organizationID), 1},
+		{"unassigned grader", auth.NewActorContext(uuid.NewString(), auth.RoleGrader).WithOrgID(ids.organizationID), 0},
+		{"grader in a different organization", auth.NewActorContext(graderID, auth.RoleGrader).WithOrgID("other-org"), 0},
+		{"grader without an organization", auth.NewActorContext(graderID, auth.RoleGrader), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reports, err := actService.ListScienceReports(ctx, tc.actor, act.ReportFilter{ScheduleID: ids.scheduleID})
+			if err != nil || len(reports) != tc.want {
+				t.Fatalf("ACT report row count = %d, want %d, err = %v", len(reports), tc.want, err)
+			}
+			if tc.want == 1 && reports[0].AttemptID != ids.attemptID {
+				t.Fatal("report does not match the expected attempt")
+			}
+		})
+	}
+
 	grader := grading.NewService(db, runner)
 	if err := grader.OverrideObjectiveQuestion(ctx, submissionID, "science", ids.questionID, 0, ids.ownerID, "Integration Admin"); err != nil {
 		t.Fatalf("override ACT question: %v", err)
@@ -142,6 +172,52 @@ func TestACTTerminalizationProjectionOverrideExport(t *testing.T) {
 	}
 	if found == nil || found.ProviderKey != "act" || found.TotalScore == nil || *found.TotalScore != 0 || found.Percentage == nil || *found.Percentage != 0 || found.ReleaseStatus != "pending" {
 		t.Fatalf("exported ACT row = %+v", found)
+	}
+}
+
+func TestACTDraftCreationAndPublishValidation(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	svc := exams.NewService(db, tx.NewRunner(db))
+	ownerID := uuid.NewString()
+	exam, err := svc.Create(ctx, exams.CreateRequest{
+		Slug: uuid.NewString(), Title: "ACT draft", ExamType: exams.ExamTypeACT,
+		Visibility: exams.VisibilityPrivate, OwnerID: ownerID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cleanupACTFixture(t, db, actFixtureIDSet{examID: exam.ID}) })
+	if exam.ProviderKey != exams.ProviderACT || exam.ProviderExamType == nil || *exam.ProviderExamType != exams.ExamTypeACT {
+		t.Fatalf("ACT identity was not persisted: provider=%q type=%v", exam.ProviderKey, exam.ProviderExamType)
+	}
+
+	config := json.RawMessage(`{"sections":{"science":{"enabled":true,"duration":40}}}`)
+	empty, err := svc.SaveDraft(ctx, exam.ID, ownerID, exams.SaveDraftRequest{
+		Content: json.RawMessage(`{"science":{"stimuli":[]}}`), Config: config, Revision: exam.Revision,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := svc.GetValidation(ctx, exam.ID)
+	if err != nil || report.CanPublish || len(report.Errors) != 1 || report.Errors[0].Field != "contentSnapshot.science" {
+		t.Fatalf("empty science validation = %+v, err = %v", report, err)
+	}
+	_, err = svc.Publish(ctx, exam.ID, ownerID, exams.PublishRequest{Revision: empty.Revision})
+	appErr, ok := apperrors.As(err)
+	if !ok || appErr.Code != apperrors.CodeValidation {
+		t.Fatalf("empty ACT Science publish should return validation error, got %v", err)
+	}
+
+	full, err := svc.SaveDraft(ctx, exam.ID, ownerID, exams.SaveDraftRequest{
+		Content: mustJSONBytes(actScienceContent("act-publish-q1")), Config: config, Revision: empty.Revision,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := svc.Publish(ctx, exam.ID, ownerID, exams.PublishRequest{Revision: full.Revision})
+	if err != nil || !published.IsPublished {
+		t.Fatalf("publish ACT Science with a question: published=%t err=%v", published.IsPublished, err)
 	}
 }
 

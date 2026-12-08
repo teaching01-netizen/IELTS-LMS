@@ -1241,7 +1241,7 @@ func resultsACTScienceHandler(app *App) http.HandlerFunc {
 			return
 		}
 		scheduleID := strings.TrimSpace(r.URL.Query().Get("scheduleId"))
-		out, err := app.ACT.ListScienceReports(r.Context(), act.ReportFilter{ScheduleID: scheduleID, Limit: gradingLimitParam(r)})
+		out, err := app.ACT.ListScienceReports(r.Context(), actorOf(r.Context()), act.ReportFilter{ScheduleID: scheduleID, Limit: gradingLimitParam(r)})
 		if err != nil {
 			httpx.WriteError(w, r, err)
 			return

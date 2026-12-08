@@ -34,6 +34,12 @@ const (
 	verificationRecheck    = "needs_recheck"
 )
 
+// HasScienceQuestions reports whether the snapshot contains a question the
+// scorer can identify, including questions stored in the legacy stimulus shape.
+func HasScienceQuestions(content map[string]any) bool {
+	return content != nil && len(buildScienceSpecs(content, nil)) > 0
+}
+
 func computeScienceAutoGradingResults(config, content map[string]any, answers []Answer, submittedAt time.Time, overrides map[string]map[string]any) (map[string]any, error) {
 	specs := buildScienceSpecs(content, overrides)
 	if len(specs) == 0 {

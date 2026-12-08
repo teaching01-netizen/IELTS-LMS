@@ -25,6 +25,7 @@ import (
 
 	"example.com/ielts-proctoring/internal/satlearning"
 
+	"example.com/ielts-proctoring/internal/act"
 	"example.com/ielts-proctoring/internal/assessscore"
 	"example.com/ielts-proctoring/internal/auth"
 	"example.com/ielts-proctoring/internal/authoringrealtime"
@@ -429,7 +430,7 @@ func validateCreate(req CreateRequest) error {
 		return validationError("Exam owner is required.")
 	}
 	if req.SATConfig != nil {
-		if NormalizeProviderKey(firstNonEmpty(req.ProviderKey)) != ProviderSAT {
+		if EffectiveProviderKey(firstNonEmpty(req.ProviderKey), req.ExamType) != ProviderSAT {
 			return validationError("Exam configuration is only supported for SAT exams.")
 		}
 		if err := req.SATConfig.Validate(); err != nil {
@@ -702,7 +703,7 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (Exam, error) {
 			return Exam{}, err
 		}
 	}
-	providerKey := NormalizeProviderKey(firstNonEmpty(req.ProviderKey))
+	providerKey := EffectiveProviderKey(firstNonEmpty(req.ProviderKey), req.ExamType)
 	id := uuid.NewString()
 	orgID := sql.NullString{}
 	if req.OrganizationID != nil && strings.TrimSpace(*req.OrganizationID) != "" {
@@ -712,7 +713,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (Exam, error) {
 	if req.ProviderExamType != nil && strings.TrimSpace(*req.ProviderExamType) != "" {
 		providerExamType = sql.NullString{String: strings.TrimSpace(*req.ProviderExamType), Valid: true}
 	}
-	if providerKey == ProviderSAT && !providerExamType.Valid {
+	if req.ExamType == ExamTypeACT {
+		providerExamType = sql.NullString{String: ExamTypeACT, Valid: true}
+	} else if providerKey == ProviderSAT && !providerExamType.Valid {
 		providerExamType = sql.NullString{String: "digital_sat", Valid: true}
 	}
 	schemaVersion := 1
@@ -1696,6 +1699,12 @@ func validateContentShape(contentStr, configStr, providerKey string) []Validatio
 	if err := json.Unmarshal([]byte(contentStr), &content); err != nil {
 		return []ValidationIssue{{Field: "contentSnapshot", Message: "Draft content is not valid JSON."}}
 	}
+	if providerKey == ProviderACT && !act.HasScienceQuestions(content) {
+		issues = append(issues, ValidationIssue{
+			Field:   "contentSnapshot.science",
+			Message: "Add at least one ACT Science question before publishing.",
+		})
+	}
 	_ = configStr
 	sections, ok := content["sections"]
 	if !ok {
@@ -1703,7 +1712,7 @@ func validateContentShape(contentStr, configStr, providerKey string) []Validatio
 	}
 	arr, ok := sections.([]any)
 	if !ok {
-		return []ValidationIssue{{Field: "contentSnapshot.sections", Message: "Draft sections must be a list."}}
+		return append(issues, ValidationIssue{Field: "contentSnapshot.sections", Message: "Draft sections must be a list."})
 	}
 	for i, item := range arr {
 		m, ok := item.(map[string]any)

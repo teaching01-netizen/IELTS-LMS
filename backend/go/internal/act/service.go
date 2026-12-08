@@ -510,7 +510,7 @@ type ReportFilter struct {
 // central effective-provider predicate (exam_type ACT heals legacy
 // provider_key='ielts' rows, Phase 02 blocker 4); genuine IELTS rows
 // (exam_type != 'ACT') never match.
-func (s *Service) ListScienceReports(ctx context.Context, f ReportFilter) ([]ScienceReport, error) {
+func (s *Service) ListScienceReports(ctx context.Context, actor auth.ActorContext, f ReportFilter) ([]ScienceReport, error) {
 	limit := f.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
@@ -523,6 +523,7 @@ func (s *Service) ListScienceReports(ctx context.Context, f ReportFilter) ([]Sci
 			COALESCE(ar.release_status, 'ready_to_release')
 		FROM student_attempts a
 		JOIN exam_entities e ON e.id = a.exam_id
+		JOIN exam_schedules sch ON sch.id = a.schedule_id
 		LEFT JOIN student_submissions sub ON sub.attempt_id = a.id AND sub.provider_key = 'act' AND sub.terminal_generation = a.terminal_generation AND a.submitted_at IS NOT NULL
 		LEFT JOIN section_submissions ss ON ss.submission_id = sub.id AND ss.section = 'science'
 		LEFT JOIN assessment_results ar
@@ -530,7 +531,8 @@ func (s *Service) ListScienceReports(ctx context.Context, f ReportFilter) ([]Sci
 		WHERE (e.provider_key = 'act' OR e.exam_type = 'ACT')
 		  AND (ss.id IS NOT NULL OR JSON_UNQUOTE(JSON_EXTRACT(a.final_submission, '$.section')) = 'science')
 		  AND a.submitted_at IS NOT NULL`
-	args := []any{}
+	scope, args := actResultScope(actor)
+	query += scope
 	if strings.TrimSpace(f.ScheduleID) != "" {
 		query += " AND a.schedule_id = ?"
 		args = append(args, f.ScheduleID)
@@ -863,7 +865,7 @@ func numVal(value any) (float64, bool) {
 // actResultScope mirrors results.resultScope against the joined schedule
 // alias: platform readers carry no predicate, tenant actors narrow to
 // their organization plus a live staff assignment, and actors with
-// neither match nothing (the detail then surfaces NOT_FOUND).
+// neither match nothing.
 func actResultScope(actor auth.ActorContext) (string, []any) {
 	if actor.IsPlatformRead() {
 		return "", nil

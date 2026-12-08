@@ -5,11 +5,11 @@ package act
 // These tests pin the canonical ACT Science contract against the real Go
 // implementation (backend/go/internal/act is authoritative): normalization of
 // nested vs compact alias snapshots, scoring semantics, client-score
-// rejection, null verdicts, image-reference durability, and legacy ACT+ielts
-// identity planning. Fixtures live in testdata/ and are shared inputs only.
+// rejection, null verdicts, and image-reference durability. Fixtures live
+// in testdata/ and are shared inputs only.
 // No product source is modified by this file.
 //
-// Acceptance coverage: AT-04 (normalization), AT-05 (legacy identity),
+// Acceptance coverage: AT-04 (normalization),
 // AT-06 (redacted delivery), AT-07 (durability shapes), AT-08 (scoring),
 // AT-09 (sealed immutability inputs), AT-10 (results/null verdicts),
 // AT-11 (images). AT-01/AT-12 SAT regression is covered on the TS side.
@@ -28,8 +28,6 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-
-	examdomain "example.com/ielts-proctoring/internal/exams"
 )
 
 func mustLoadContractFixture(t *testing.T, name string) map[string]any {
@@ -76,26 +74,13 @@ func contractAnswerMap(answers []Answer) map[string]any {
 	return out
 }
 
-// AT-01 identity fragment: wire provider key is lowercase act, exam type is
-// ACT, section key is lowercase science.
+// AT-01 identity fragment: exam type and section key match the wire contract.
 func TestContractIdentityKeys(t *testing.T) {
-	if examdomain.ProviderACT != "act" {
-		t.Fatalf("provider key must be lowercase act, got %q", examdomain.ProviderACT)
-	}
 	if ExamTypeACT != "ACT" {
 		t.Fatalf("exam type must be ACT, got %q", ExamTypeACT)
 	}
-	if examdomain.ExamTypeACT != "ACT" {
-		t.Fatalf("domain exam type must be ACT, got %q", examdomain.ExamTypeACT)
-	}
 	if SectionScience != "science" {
 		t.Fatalf("section key must be lowercase science, got %q", SectionScience)
-	}
-	if !examdomain.ValidSectionKey(examdomain.ProviderACT, SectionScience) {
-		t.Fatal("science must be a valid section key for provider act")
-	}
-	if examdomain.ValidSectionKey(examdomain.ProviderIELTS, SectionScience) {
-		t.Fatal("science must not validate as a genuine IELTS section key")
 	}
 }
 
@@ -140,33 +125,6 @@ func TestContractOptionsDerivedKeysAndKeyless(t *testing.T) {
 	}
 	if got := orderedQuestions(content); !slices.Contains(got, "q-keyless") {
 		t.Fatalf("keyless question must retain order position, got %v", got)
-	}
-}
-
-// AT-05: ACT+ielts legacy rows plan as act; genuine IELTS/SAT rows are
-// untouched by the repair rule.
-func TestContractLegacyIdentityPlansScience(t *testing.T) {
-	cases := []struct {
-		name        string
-		providerKey string
-		examType    string
-		want        string
-	}{
-		{"canonical act row stays act", examdomain.ProviderACT, examdomain.ExamTypeACT, examdomain.ProviderACT},
-		{"legacy ACT+ielts heals to act", examdomain.ProviderIELTS, examdomain.ExamTypeACT, examdomain.ProviderACT},
-		{"legacy ACT with blank provider heals to act", "", examdomain.ExamTypeACT, examdomain.ProviderACT},
-		{"genuine IELTS academic is preserved", examdomain.ProviderIELTS, examdomain.ExamTypeAcademic, examdomain.ProviderIELTS},
-		{"genuine IELTS general is preserved", examdomain.ProviderIELTS, examdomain.ExamTypeGeneralTraining, examdomain.ProviderIELTS},
-		{"sat is preserved", examdomain.ProviderSAT, examdomain.ExamTypeAcademic, examdomain.ProviderSAT},
-	}
-	for _, tc := range cases {
-		if got := examdomain.EffectiveProviderKey(tc.providerKey, tc.examType); got != tc.want {
-			t.Fatalf("%s: EffectiveProviderKey(%q, %q) = %q, want %q", tc.name, tc.providerKey, tc.examType, got, tc.want)
-		}
-	}
-	// The healed identity must admit the science section for runtime planning.
-	if !examdomain.ValidSectionKey(examdomain.EffectiveProviderKey(examdomain.ProviderIELTS, examdomain.ExamTypeACT), SectionScience) {
-		t.Fatal("healed legacy ACT identity must accept the science section key")
 	}
 }
 
