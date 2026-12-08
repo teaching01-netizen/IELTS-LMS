@@ -87,9 +87,9 @@ func startStubs(mock sqlmock.Sqlmock, handoffMode ...string) {
 	mock.ExpectQuery("FROM exam_session_runtimes WHERE schedule_id").
 		WithArgs("sched-1").
 		WillReturnError(sql.ErrNoRows)
-	mock.ExpectQuery("provider_key FROM exam_entities").
+	mock.ExpectQuery("provider_key, exam_type FROM exam_entities").
 		WithArgs("exam-1").
-		WillReturnRows(sqlmock.NewRows([]string{"provider_key"}).AddRow("sat"))
+		WillReturnRows(sqlmock.NewRows([]string{"provider_key", "exam_type"}).AddRow("sat", "Academic"))
 	mock.ExpectExec("INSERT INTO exam_session_runtimes").
 		WithArgs(sqlmock.AnyArg(), "sched-1", "exam-1", "sat", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), mode, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))

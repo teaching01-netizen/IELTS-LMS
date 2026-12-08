@@ -22,7 +22,7 @@ func TestIELTSProctorStartPreparesBeforeStartingClock(t *testing.T) {
 	mock.ExpectQuery("FROM exam_schedules WHERE id").WithArgs("sch").WillReturnRows(sqlmock.NewRows(scheduleLockColumns).AddRow("sch", "exam", "ielts", "", "", "proctor", "ver", "scheduled", 1, 30))
 	mock.ExpectQuery("FROM student_attempts WHERE schedule_id").WithArgs("sch").WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("a"))
 	mock.ExpectQuery("SELECT id, status FROM exam_session_runtimes").WithArgs("sch").WillReturnError(sql.ErrNoRows)
-	mock.ExpectQuery("SELECT provider_key FROM exam_entities").WithArgs("exam").WillReturnRows(sqlmock.NewRows([]string{"provider_key"}).AddRow("ielts"))
+	mock.ExpectQuery("SELECT provider_key, exam_type FROM exam_entities").WithArgs("exam").WillReturnRows(sqlmock.NewRows([]string{"provider_key", "exam_type"}).AddRow("ielts", "Academic"))
 	mock.ExpectExec("INSERT INTO exam_session_runtimes").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec("INSERT INTO exam_session_runtime_sections").WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), "listening", "Listening", 0, 30, 0, "locked").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec("UPDATE exam_schedules SET status = 'live'").WithArgs("sch", "ver", int64(1)).WillReturnResult(sqlmock.NewResult(0, 1))

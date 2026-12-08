@@ -73,9 +73,9 @@ func TestStartPlansFromTheLockedScheduleRow(t *testing.T) {
 	mock.ExpectQuery("FROM assessment_sections WHERE exam_version_id").
 		WithArgs("ver-locked").
 		WillReturnRows(sqlmock.NewRows([]string{"section_key"}).AddRow("reading-writing"))
-	mock.ExpectQuery("provider_key FROM exam_entities").
+	mock.ExpectQuery("provider_key, exam_type FROM exam_entities").
 		WithArgs("exam-1").
-		WillReturnRows(sqlmock.NewRows([]string{"provider_key"}).AddRow("sat"))
+		WillReturnRows(sqlmock.NewRows([]string{"provider_key", "exam_type"}).AddRow("sat", "Academic"))
 	mock.ExpectExec("INSERT INTO exam_session_runtimes").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec("INSERT INTO exam_session_runtime_sections").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec("UPDATE exam_schedules SET status = 'live'").
@@ -148,9 +148,9 @@ func TestStartFailsClosedWhenTheScheduleFenceDoesNotHold(t *testing.T) {
 	mock.ExpectQuery("FROM exam_session_runtimes WHERE schedule_id").
 		WithArgs("sched-1").
 		WillReturnError(sql.ErrNoRows)
-	mock.ExpectQuery("provider_key FROM exam_entities").
+	mock.ExpectQuery("provider_key, exam_type FROM exam_entities").
 		WithArgs("exam-1").
-		WillReturnRows(sqlmock.NewRows([]string{"provider_key"}).AddRow("sat"))
+		WillReturnRows(sqlmock.NewRows([]string{"provider_key", "exam_type"}).AddRow("sat", "Academic"))
 	mock.ExpectExec("INSERT INTO exam_session_runtimes").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec("INSERT INTO exam_session_runtime_sections").WillReturnResult(sqlmock.NewResult(0, 1))
 	// The row moved underneath us (a writer that bypassed the lock): no match.

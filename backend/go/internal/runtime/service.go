@@ -38,6 +38,7 @@ import (
 
 	"github.com/google/uuid"
 
+	examdomain "example.com/ielts-proctoring/internal/exams"
 	"example.com/ielts-proctoring/internal/outbox"
 	"example.com/ielts-proctoring/internal/platform/apperrors"
 	"example.com/ielts-proctoring/internal/platform/tx"
@@ -420,13 +421,14 @@ func (s *Service) insertLiveRuntimeTx(ctx context.Context, q tx.Tx, sch *StartSc
 		firstKey = &plan[0].SectionKey
 		firstSecs = int64(plan[0].DurationMinutes) * 60
 	}
-	var providerKey string
-	if err := q.QueryRowContext(ctx, "SELECT provider_key FROM exam_entities WHERE id = ? FOR UPDATE", sch.ExamID).Scan(&providerKey); err != nil {
+	var providerKey, examType string
+	if err := q.QueryRowContext(ctx, "SELECT provider_key, exam_type FROM exam_entities WHERE id = ? FOR UPDATE", sch.ExamID).Scan(&providerKey, &examType); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, &apperrors.Error{Code: apperrors.CodeNotFound, Message: "Exam not found.", HTTPStatus: 404}
 		}
 		return nil, err
 	}
+	providerKey = examdomain.EffectiveProviderKey(providerKey, examType)
 	handoffMode := "server_start"
 	if IsSatPersonal(timingModel) && s.satHandoffMode == "client_start" {
 		handoffMode = "client_start"

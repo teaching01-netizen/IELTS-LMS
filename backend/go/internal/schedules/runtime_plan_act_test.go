@@ -1,11 +1,66 @@
 package schedules
 
 import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"regexp"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
+
 	examdomain "example.com/ielts-proctoring/internal/exams"
+	"example.com/ielts-proctoring/internal/platform/tx"
 	examruntime "example.com/ielts-proctoring/internal/runtime"
 )
+
+func TestStartLegacyACTWithStoredIELTSSharedTiming(t *testing.T) {
+	db, mock := testPlanQuerier(t)
+	ctx := context.Background()
+	rt := examruntime.NewService(tx.NewRunner(db), nil)
+	svc := NewService(db, tx.NewRunner(db))
+
+	mock.ExpectBegin()
+	mock.ExpectExec("SET time_zone").WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(regexp.QuoteMeta("FROM exam_schedules WHERE id = ? FOR UPDATE")).
+		WithArgs("sched-1").
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "exam_id", "provider_key", "sat_timing_model", "ielts_timing_model", "sat_start_mode",
+			"published_version_id", "status", "revision", "planned_duration_minutes",
+		}).AddRow("sched-1", "exam-1", "ielts", "", examruntime.TimingModelIELTSSharedSchedule, "proctor", "pv-1", "scheduled", 2, 40))
+	mock.ExpectQuery("FROM student_attempts WHERE schedule_id").WithArgs("sched-1").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectQuery("FROM exam_session_runtimes WHERE schedule_id").WithArgs("sched-1").
+		WillReturnError(sql.ErrNoRows)
+	planVersionRows(mock, "{}", examdomain.ExamTypeACT)
+	planLinkScopeRows(mock, "sched-1", nil)
+	planModuleRows(mock)
+	planSectionRows(mock, []driver.Value{"science", "Science", 0, 2400, 0})
+	mock.ExpectQuery("SELECT provider_key, exam_type FROM exam_entities").WithArgs("exam-1").
+		WillReturnRows(sqlmock.NewRows([]string{"provider_key", "exam_type"}).AddRow("ielts", examdomain.ExamTypeACT))
+	mock.ExpectExec("INSERT INTO exam_session_runtimes").
+		WithArgs(sqlmock.AnyArg(), "sched-1", "exam-1", "act", sqlmock.AnyArg(), examruntime.TimingModelLegacy,
+			sqlmock.AnyArg(), "server_start", "science", "science", int64(2400)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(regexp.QuoteMeta("VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6),")).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), "science", "Science", 0, 40, 0, examruntime.SectionLive).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE exam_schedules SET status = 'live'").WithArgs("sched-1", "pv-1", int64(2)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE student_attempts sa JOIN").
+		WithArgs(sqlmock.AnyArg(), "science", "sched-1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("INSERT INTO cohort_control_events").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("INSERT INTO outbox_events").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	if _, err := rt.Start(ctx, "sched-1", "admin-1", svc.RuntimeStartPlanner()); err != nil {
+		t.Fatalf("Start must open the ACT Science room: %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // RED: a legacy ACT exam (provider_key='ielts', exam_type='ACT') with science
 // enabled in config and no assessment_sections rows must still produce a

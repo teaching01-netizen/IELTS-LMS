@@ -929,25 +929,15 @@ func runtimePlanIn(ctx context.Context, q planQuerier, sch Schedule) ([]examrunt
 		// The final delivered section has no cross-section break after it.
 		plan[len(plan)-1].GapAfterMinutes = 0
 	}
-	// Timing model: the stored schedule choice wins; NULL keeps the deployed
-	// model (cohort_section_v3 for SAT, legacy otherwise). Never reinterpret
-	// an in-progress attempt's model here — this runs only at Start.
+	// Resolve the saved choice against the same provider as the section plan.
+	// Legacy ACT schedules can have an IELTS choice from when they were filed as IELTS.
 	choice := ""
-	if strings.EqualFold(sch.ProviderKey, "ielts") && sch.IeltsTimingModel != nil {
+	if effectiveProvider == examdomain.ProviderIELTS && sch.IeltsTimingModel != nil {
 		choice = *sch.IeltsTimingModel
 	} else if sch.SatTimingModel != nil {
 		choice = *sch.SatTimingModel
 	}
-	timingModel := examruntime.ResolveTimingModel(sch.ProviderKey, choice)
-	// Legacy fallback: when the schedule has no stored choice, preserve the
-	// historical provider default explicitly.
-	if choice == "" {
-		timingModel = examruntime.TimingModelLegacy
-		if strings.EqualFold(sch.ProviderKey, examdomain.ProviderSAT) {
-			timingModel = examruntime.TimingModelCohortSection
-		}
-	}
-	return plan, timingModel, nil
+	return plan, examruntime.ResolveTimingModel(effectiveProvider, choice), nil
 }
 
 func optionalScheduleModel(model string) *string {
