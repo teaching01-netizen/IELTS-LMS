@@ -773,6 +773,49 @@ describe("service integration", () => {
     durable.destroy();
   });
 
+  it.each<{ format: string; value: StructuredContent }>([
+    { format: "workbook", value: { version: 2, nodes: [], document: { type: "doc", content: [] } } },
+    { format: "legacy", value: { version: 1, nodes: [] } },
+  ])("initializes and persists a blank $format passage", async ({ value }) => {
+    const running = await startService();
+    const author = connect(running, {
+      token: mintToken(workspaceClaims()),
+      documentName: WORKSPACE_DOCUMENT_NAME,
+    });
+    const path = "question/q1/stimulus";
+    const seed = createWorkspaceSeedFrame({
+      documentName: WORKSPACE_DOCUMENT_NAME,
+      root: "rich",
+      path,
+      value,
+      sourceQuestionRevision: 1,
+    });
+    const frames: Array<{ type: string; seedId?: string; outcome?: string }> = [];
+    author.on("stateless", ({ payload }: { payload: string }) => frames.push(JSON.parse(payload)));
+    await waitFor(() => author.isSynced, 5_000, "workspace initial sync");
+
+    author.sendStateless(JSON.stringify(seed));
+    await waitFor(
+      () => frames.some((frame) => frame.type === "coedit.seed_result" && frame.seedId === seed.seedId),
+      5_000,
+      "the passage seed result",
+    );
+
+    expect(frames.find((frame) => frame.seedId === seed.seedId)?.outcome).toBe("applied");
+    const root = `rich:${path}`;
+    const initialPassage = author.document.getXmlFragment(root);
+    expect(initialPassage.length).toBe(1);
+    expect(initialPassage.get(0)).toMatchObject({ nodeName: "paragraph" });
+
+    const durable = new Y.Doc();
+    try {
+      Y.applyUpdate(durable, running.go.committedState!);
+      expect(durable.getXmlFragment(root).toJSON()).toBe(initialPassage.toJSON());
+    } finally {
+      durable.destroy();
+    }
+  });
+
   it("arbitrates concurrent workspace seeds and never relays the seed proposal", async () => {
     const running = await startService();
     const alice = connect(running, {

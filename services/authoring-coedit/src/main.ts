@@ -969,11 +969,16 @@ export class CoeditService {
           this.sendSeedResult(documentName, connection, seed, "conflict", false);
           return;
         }
+        const richDocument = documentFromStructuredContent(
+          seed.value as Parameters<typeof documentFromStructuredContent>[0]
+        );
+        // Blank imports and legacy fields can have zero blocks. Write a blank
+        // paragraph so the seed creates a Yjs update and hydrates the editor.
         prosemirrorJSONToYXmlFragment(
           promptSchema(),
-          documentFromStructuredContent(
-            seed.value as Parameters<typeof documentFromStructuredContent>[0]
-          ),
+          richDocument.content?.length
+            ? richDocument
+            : { type: "doc", content: [{ type: "paragraph" }] },
           fragment
         );
       }
