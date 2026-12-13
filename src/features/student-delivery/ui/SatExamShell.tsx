@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { studentPinchScale } from "@components/student/layout/useStudentExamViewport";
 import { SAT_TIMER_AUTO_REVEAL_SECONDS, shouldAutoRevealTimer } from "../domain/satTiming";
 import type { StructuredContent } from "../../exam-authoring/api/assessmentContracts";
 import type { SatQuestionNavigationItem } from "../domain/satSelectors";
@@ -172,8 +173,7 @@ function SatExamShellContent(props: SatExamShellProps) {
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    // Treat subpixel scale noise at 100% as the normal view.
-    const update = () => setNativePinchZoomed(viewport.scale > 1.001);
+    const update = () => setNativePinchZoomed(studentPinchScale(viewport) > 1);
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
     update();

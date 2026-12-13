@@ -574,6 +574,36 @@ test.describe("SAT student accessibility and layout", () => {
     await expect(page.locator("[data-sat-passage-scroll]")).toBeVisible();
     await expect(page.locator("[data-sat-question-scroll]")).toBeVisible();
   });
+
+  test("iPad scrolling keeps Next reachable with a choice focused as browser bars return", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/__dev/sat-accessibility?long=3&ownedTouchSelection=1");
+    const next = page.getByRole("button", { name: "Next question" });
+    await expect(next).toBeVisible({ timeout: 15_000 });
+    const choice = page.getByRole("radio").first();
+    await choice.focus();
+    await page.keyboard.press("Space");
+    await expect(choice).toBeChecked();
+    const pane = page.locator("[data-sat-question-scroll]");
+    await pane.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    expect(await pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+    const footer = page.locator(".sat-exam-footer");
+    for (const height of [680, 640]) {
+      await page.setViewportSize({ width: 1024, height });
+      await expect(footer).toBeVisible();
+      await expect(footer).toBeInViewport({ ratio: 1 });
+      await expect(next).toBeInViewport({ ratio: 1 });
+    }
+    await expect(choice).toBeChecked();
+    await next.click();
+    await expect(page.getByRole("button", { name: /open question navigator/i })).toHaveAccessibleName(
+      /Question 2 of/
+    );
+  });
+
   test("regular iPad geometry preserves 44px controls and visible radio focus", async ({
     page,
   }) => {

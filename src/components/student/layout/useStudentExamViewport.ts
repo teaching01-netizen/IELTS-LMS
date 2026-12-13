@@ -9,7 +9,9 @@ export interface StudentExamViewportState {
   readonly keyboardOpen: boolean;
 }
 
-const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable="true"]';
+// A focused choice cannot summon a keyboard. Freezing the height here would
+// leave Next below the visible area when the browser bars return on scroll.
+const EDITABLE_SELECTOR = 'input:not([type="radio"], [type="checkbox"]), textarea, select, [contenteditable="true"]';
 
 /**
  * A rotation swaps both layout dimensions. A keyboard or Safari chrome change
@@ -25,11 +27,19 @@ export function isEditableElement(target: Element): boolean {
   );
 }
 
+// A pinch narrows the visible page. Ignore near-100% rounding and scale
+// changes with a full-width viewport for both shell height and navigation.
+export function studentPinchScale(viewport: VisualViewport | null): number {
+  if (!viewport || viewport.scale <= 1.02) return 1;
+  const layoutWidth = document.documentElement.clientWidth || window.innerWidth;
+  return viewport.width >= layoutWidth - 1 ? 1 : viewport.scale;
+}
+
 function readVisualViewport() {
   const visualViewport = window.visualViewport;
   return {
     visualHeight: visualViewport?.height ?? window.innerHeight,
-    visualScale: visualViewport?.scale ?? 1,
+    visualScale: studentPinchScale(visualViewport),
     offsetTop: visualViewport?.offsetTop ?? 0,
     layoutWidth: window.innerWidth,
     layoutHeight: window.innerHeight,
@@ -99,7 +109,7 @@ export function useStudentExamViewport(
       const layoutResized = adaptToBrowserZoom && refs.layoutWidth > 0 && visualHeight > 0 &&
         layoutWidth !== refs.layoutWidth && layoutHeight !== refs.layoutHeight;
       // Measure keyboard occlusion in layout pixels even during a pinch.
-      const heightInLayout = adaptToBrowserZoom ? visualHeight * Math.max(1, visualScale) : visualHeight;
+      const heightInLayout = adaptToBrowserZoom ? visualHeight * visualScale : visualHeight;
       const output = resolveStudentExamViewportPolicy({
         // Desktop page zoom changes both layout axes, even with an answer focused.
         previousStableHeight: layoutResized ? layoutHeight : refs.previousStableHeight,

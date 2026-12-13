@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useStudentExamViewport } from '../useStudentExamViewport';
 
 interface VisualViewportMock {
+  width: number;
   height: number;
   offsetTop: number;
   scale: number;
@@ -18,6 +19,7 @@ let originalVisualViewport: PropertyDescriptor | undefined;
 function installVisualViewport(initialHeight: number, initialOffsetTop = 0) {
   const listeners: Record<string, ((event: Event) => void)[]> = {};
   const mock: VisualViewportMock = {
+    width: window.innerWidth,
     height: initialHeight,
     offsetTop: initialOffsetTop,
     scale: 1,
@@ -90,10 +92,34 @@ describe('useStudentExamViewport', () => {
     expect(result.current.visualViewportHeight).toBe(1024);
   });
 
+  it('follows the visible height when browser bars return with a choice focused', () => {
+    installVisualViewport(1024);
+    const viewport = visualViewportMock!;
+    const { result } = renderHook(() => useStudentExamViewport(true, { adaptToBrowserZoom: true }));
+    const choice = document.createElement('input');
+    choice.type = 'radio';
+    document.body.appendChild(choice);
+    act(() => {
+      choice.focus();
+      viewport.height = 880;
+      viewport.dispatchResize();
+    });
+    expect(result.current.keyboardOpen).toBe(false);
+    expect(result.current.stableExamHeight).toBe(880);
+
+    act(() => {
+      viewport.scale = 1.1;
+      viewport.height = 900;
+      viewport.dispatchScroll();
+    });
+    expect(result.current.stableExamHeight).toBe(900);
+  });
+
   it('keeps the layout height through pinch zoom and measures keyboard occlusion at that scale', () => {
     installVisualViewport(512);
     const viewport = visualViewportMock!;
     viewport.scale = 2;
+    viewport.width = 384;
     const { result } = renderHook(() => useStudentExamViewport(true, { adaptToBrowserZoom: true }));
     expect(result.current.stableExamHeight).toBe(1024);
     expect(result.current.visualViewportHeight).toBe(512);

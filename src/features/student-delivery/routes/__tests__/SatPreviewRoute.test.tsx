@@ -230,6 +230,7 @@ describe("SatPreviewRoute", () => {
     vi.stubGlobal("visualViewport", viewport);
     const setScale = (scale: number) => act(() => {
       viewport.scale = scale;
+      viewport.width = 1024 / scale;
       viewport.dispatchEvent(new Event("resize"));
     });
     try {
@@ -238,6 +239,9 @@ describe("SatPreviewRoute", () => {
       fireEvent.click(await screen.findByRole("button", { name: openerName }));
       expect(screen.getByRole("dialog", { name: /questions/i })).toBeInTheDocument();
 
+      setScale(1.01);
+      expect(screen.getByRole("button", { name: openerName })).toHaveAttribute("aria-expanded", "true");
+
       setScale(2);
       expect(screen.queryByRole("button", { name: openerName })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog", { name: /questions/i })).not.toBeInTheDocument();
@@ -245,7 +249,7 @@ describe("SatPreviewRoute", () => {
       expect(screen.getByText("Preview question")).toBeVisible();
       expect(screen.queryByRole("button", { name: openerName })).not.toBeInTheDocument();
 
-      setScale(1);
+      setScale(1.005);
       expect(screen.getByRole("button", { name: openerName })).toHaveAttribute("aria-expanded", "false");
     } finally {
       vi.unstubAllGlobals();
