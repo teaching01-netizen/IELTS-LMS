@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StudentAccessLinkEntryRoute } from "../StudentAccessLinkEntryRoute";
 import { saveSatResumeLocator } from "../../../student-delivery/infrastructure/satResumeLocator";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthSessionProvider } from "../../../auth/authSession";
@@ -70,6 +70,15 @@ function mountEntry(
         });
       if (url.includes("/auth/student/schedules/"))
         return respond({ id: "sat-room", providerKey: "sat", status: "live" });
+      if (url.includes("/completion-report")) {
+        const auth = new Headers(init?.headers).get("Authorization");
+        if (auth !== `Bearer ${"ab".repeat(32)}.${writer}`) return new Response("{}", { status: 403 });
+        return url.endsWith("?result=true")
+          ? respond({ result: { releaseStatus: "released", scorePayload: {
+              classroomRaw: { rawCorrect: 1, total: 2, sections: [] },
+            } } })
+          : respond({ revision: 1, reportVisible: true });
+      }
       if (url.includes("/sat-policy") || url.includes("/completed-attempts")) {
         if (resumeError || new Headers(init?.headers).get("Authorization") !== "Bearer exam-proof")
           return new Response("{}", { status: 403 });
@@ -206,7 +215,7 @@ it("shows the verified score on an older completed dashboard without resuming de
 
 it("keeps the older dashboard receipt-only if its saved grant expired", async () => {
   mountEntry("direct", undefined, true, "sat-room", "completed");
-  expect(await screen.findByText("Exam complete")).toBeVisible();
+  await waitFor(() => expect(screen.getByText("Exam complete")).toBeVisible());
   expect(screen.queryByText("View score report")).toBeNull();
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/sat-policy"))).toBe(false);
 });
@@ -230,4 +239,22 @@ it("retains the grant when another browser owns the sitting", async () => {
   mountEntry("direct", "LEASE_FENCED");
   expect(await screen.findByText("Another browser owns this exam")).toBeInTheDocument();
   expect(findSittingAttemptCredential("sat-room")?.attemptToken).toBe("exam-proof");
+});
+
+it.each([false, true])("recovers only the report after logout with expired grant = %s", async (expired) => {
+  localStorage.setItem('practice-entry:v1:["sat-link","W260260","test@example.com"]', "ab".repeat(32));
+  mountEntry("direct", "EXAM_ACCESS_REVOKED", expired);
+  fireEvent.click(await screen.findByRole("button", { name: "View score report" }, { timeout: 5000 }));
+  expect(await screen.findByRole("region", { name: "Score report" })).toBeVisible();
+  expect(findSittingAttemptCredential("sat-room")).toBeNull();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/entry"))).toBe(false);
+});
+
+it("does not select between multiple retained student identities", async () => {
+  for (const link of ["first", "second"]) {
+    localStorage.setItem(`practice-entry:v1:["${link}","W260260","test@example.com"]`, "ab".repeat(32));
+  }
+  mountEntry("direct", "EXAM_ACCESS_REVOKED");
+  expect(await screen.findByText("Exam access needs recovery")).toBeVisible();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/completion-report"))).toBe(false);
 });

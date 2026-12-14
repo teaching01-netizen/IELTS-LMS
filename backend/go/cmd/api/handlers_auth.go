@@ -322,7 +322,7 @@ func logoutAllHandler(app *App) http.HandlerFunc {
 			return
 		}
 		now := time.Now().UTC()
-		if err := auth.RevokeAllSessionsWithCache(r.Context(), app.DB, app.SessionCache, sess.UserID, "logout_all", now); err != nil {
+		if err := auth.RevokeAllSessionsWithCache(r.Context(), app.DB, app.SessionCache, sess.UserID, "explicit_logout_all", now); err != nil {
 			httpx.WriteError(w, r, authStoreError("logout_all", err))
 			return
 		}

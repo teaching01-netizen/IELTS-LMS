@@ -1,3 +1,4 @@
+export { satCompletionProof } from "../infrastructure/satCompletionProof";
 export { resumeSatStudentSession } from "../infrastructure/satStudentResume";
 export type { SatResumeResult } from "../infrastructure/satStudentResume";
 export {

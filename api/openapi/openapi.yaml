@@ -133,6 +133,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SatPracticeLearningState" }
         default: { $ref: "#/components/responses/Error" }
+  /sat/practice/schedules/{scheduleID}/completion-report:
+    get:
+      tags: [sat, results]
+      summary: Read release settings or a released score for a submitted SAT after legacy logout
+      security:
+        - completionProof: []
+      parameters:
+        - name: scheduleID
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: result
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Student release settings, or the release-filtered result when requested
+        "403":
+          description: No unique verified submission for this browser
   /sat/practice/schedules/{scheduleID}/completed-attempts:
     get:
       tags: [sat, results]
@@ -5933,6 +5952,10 @@ components:
       in: header
       name: X-Csrf-Token
       description: CSRF token bound to the session, required on cookie-authenticated mutations.
+    completionProof:
+      type: http
+      scheme: bearer
+      description: Original room entry capability and browser writer ID separated by a period. Valid only for this read-only report.
     attemptBearer:
       type: http
       scheme: bearer

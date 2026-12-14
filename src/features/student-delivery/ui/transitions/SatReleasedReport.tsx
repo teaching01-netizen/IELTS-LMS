@@ -10,17 +10,21 @@ import { classroomReport } from "./SatScoreReport";
 export default function SatReleasedReport({
   scheduleId,
   attemptId,
+  completionProof,
   renderReceipt,
 }: {
   scheduleId: string;
   attemptId: string;
+  completionProof?: string | null;
   renderReceipt: (action?: ReactNode) => ReactNode;
 }) {
   const [openedRevision, setOpenedRevision] = useState<number | null>(null);
   const key = ["sat", "completion", scheduleId, attemptId];
   const policy = useQuery({
     queryKey: [...key, "policy"],
-    queryFn: ({ signal }) => assessmentDeliveryApi.satPolicy(scheduleId, attemptId, signal),
+    queryFn: ({ signal }) => completionProof
+      ? assessmentDeliveryApi.logoutReportPolicy(scheduleId, completionProof, signal)
+      : assessmentDeliveryApi.satPolicy(scheduleId, attemptId, signal),
     refetchInterval: ({ state }) =>
       hasBackendStatusCode(state.error, 401) || hasBackendStatusCode(state.error, 403)
         ? false
@@ -33,7 +37,7 @@ export default function SatReleasedReport({
   const report = useQuery({
     queryKey: [...key, "report", revision],
     queryFn: ({ signal }) =>
-      assessmentDeliveryApi.completedSatResult(scheduleId, attemptId, attemptId, signal),
+      completionProof ? assessmentDeliveryApi.logoutReport(scheduleId, completionProof, signal) : assessmentDeliveryApi.completedSatResult(scheduleId, attemptId, attemptId, signal),
     enabled: visible,
     // A teacher can enable results before the server finishes scoring.
     refetchInterval: (query) =>

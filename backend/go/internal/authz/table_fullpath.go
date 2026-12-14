@@ -8,6 +8,7 @@ func init() {
 	for k, v := range map[string]Policy{
 		"GET /api/v1/sat/practice/schedules/{scheduleID}/learning-state":     {Public: true},
 		"GET /api/v1/sat/practice/schedules/{scheduleID}/completed-attempts": {Bearer: true, Scope: ScopeAttemptOwner},
+		"GET /api/v1/sat/practice/schedules/{scheduleID}/completion-report":  {Bearer: true, Scope: ScopeAttemptOwner},
 		"POST /api/v1/sat/practice/schedules/{scheduleID}/attempts":          {Public: true},
 		"GET /healthz": {Public: true},
 		"GET /readyz":  {Public: true},

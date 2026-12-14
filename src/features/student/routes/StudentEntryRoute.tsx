@@ -1,3 +1,4 @@
+import { assessmentDeliveryApi } from "../../student-delivery/api/assessmentDeliveryApi";
 import { SAT_RESUME_RECOVERY_COPY, type SatResumeResult } from '../../student-delivery/api/satResume';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock3, RefreshCw } from "lucide-react";
@@ -23,6 +24,7 @@ import {
 } from "../../student-delivery/api/satEntryPortal";
 import { resumeSatStudentSession as resumeStudentSession } from "../../student-delivery/api/satResume";
 import {
+  satCompletionProof,
   loadSatResumeLocator,
   saveSatResumeLocator,
   type SatResumeLocatorV1,
@@ -267,12 +269,14 @@ export function StudentEntryRoute() {
     // Older dashboard entries saved only satExit. Never guess between sittings
     // or substitute a different attempt when the exit already identifies one.
     const attemptId = completedAttemptId ?? (scheduleId && findSittingAttemptCredential(scheduleId)?.attemptId);
-    if (!scheduleId || !attemptId || !getAttemptCredentialStatus(scheduleId, attemptId)) {
+    if (!scheduleId) return renderReceipt();
+    const proof = !attemptId ? satCompletionProof(scheduleId) : null;
+    if (!proof && (!attemptId || !getAttemptCredentialStatus(scheduleId, attemptId))) {
       return renderReceipt();
     }
     return (
       <React.Suspense fallback={renderReceipt()}>
-        <SatReleasedReport key={attemptId} scheduleId={scheduleId} attemptId={attemptId} renderReceipt={renderReceipt} />
+        <SatReleasedReport key={attemptId} scheduleId={scheduleId} attemptId={attemptId ?? ""} completionProof={proof} renderReceipt={renderReceipt} />
       </React.Suspense>
     );
   }
@@ -365,9 +369,26 @@ function StudentCheckIn({ returnedToCheckIn }: { returnedToCheckIn: boolean }) {
     const hintedAttemptId = resumeLocator?.scheduleId === scheduleId ? resumeLocator.attemptId : undefined;
     const hasExamGrant = isSat && Boolean(findSittingAttemptCredential(scheduleId, undefined, hintedAttemptId));
     const storedGrant = hintedAttemptId ? getAttemptCredentialStatus(scheduleId, hintedAttemptId) : null;
+    const controller = new AbortController();
+    const checkLoggedOutSubmission = (fallback: ResumeState) => {
+      const proof = isSat && authStatus === "unauthenticated" && satCompletionProof(scheduleId);
+      if (!proof) {
+        setResumeState(fallback);
+        return;
+      }
+      setResumeState({ kind: "checking" });
+      void assessmentDeliveryApi.logoutReportPolicy(scheduleId, proof, controller.signal).then(
+        () => {
+          if (!controller.signal.aborted) navigate(`/student/${encodeURIComponent(scheduleId)}`, {
+            replace: true, state: { satExit: "completed" },
+          });
+        },
+        () => { if (!controller.signal.aborted) setResumeState(fallback); }
+      );
+      return () => controller.abort();
+    };
     if (isSat && storedGrant?.credentialPolicy === 'sitting_v1' && storedGrant.expiresAtMs <= Date.now()) {
-      setResumeState({ kind: 'recovery-required', reason: 'expired' });
-      return;
+      return checkLoggedOutSubmission({ kind: 'recovery-required', reason: 'expired' });
     }
     if (authStatus === "unavailable" && !hasExamGrant) {
       // The session check failed transiently: the student may still be
@@ -376,8 +397,7 @@ function StudentCheckIn({ returnedToCheckIn }: { returnedToCheckIn: boolean }) {
       return;
     }
     if (!hasExamGrant && (authStatus !== "authenticated" || session?.user.role !== "student")) {
-      setResumeState({ kind: "not-resumable" });
-      return;
+      return checkLoggedOutSubmission({ kind: "not-resumable" });
     }
 
     const key = `${scheduleId}:${resumeRetry}`;
@@ -415,13 +435,15 @@ function StudentCheckIn({ returnedToCheckIn }: { returnedToCheckIn: boolean }) {
         return;
       }
       if (result.kind === "recovery-required") {
-        setResumeState(result);
+        if (result.reason === "ownership") setResumeState(result);
+        else checkLoggedOutSubmission(result);
         return;
       }
       setResumeState({ kind: "not-resumable" });
     });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     authStatus,

@@ -176,6 +176,7 @@ var expectedAnnotated = []string{
 var expectedFullPaths = []string{
 	"GET /api/v1/sat/practice/schedules/{scheduleID}/learning-state",
 	"GET /api/v1/sat/practice/schedules/{scheduleID}/completed-attempts",
+	"GET /api/v1/sat/practice/schedules/{scheduleID}/completion-report",
 	"POST /api/v1/sat/practice/schedules/{scheduleID}/attempts",
 	"GET /healthz", "GET /readyz", "GET /metrics",
 	"GET /api/v1/assessment-release/exams/{examID}",

@@ -456,6 +456,14 @@ export const assessmentDeliveryApi = {
     );
   },
 
+  logoutReportPolicy(scheduleId: string, proof: string, signal: AbortSignal) {
+    return readLogoutReport<SatLivePolicy>(scheduleId, proof, signal, false);
+  },
+
+  logoutReport(scheduleId: string, proof: string, signal: AbortSignal) {
+    return readLogoutReport<{ result: AssessmentResult | null }>(scheduleId, proof, signal, true);
+  },
+
   completedSatAttempts(scheduleId: string, attemptId: string, signal: AbortSignal) {
     return attemptRequest(scheduleId, attemptId, (config) =>
       backendGet<{ attempts: { attemptId: string; ordinal: number }[] }>(
@@ -769,3 +777,10 @@ export const assessmentDeliveryApi = {
     );
   },
 };
+
+function readLogoutReport<T>(scheduleId: string, proof: string, signal: AbortSignal, result: boolean) {
+  return backendGet<T>(
+    `/v1/sat/practice/schedules/${encodeURIComponent(scheduleId)}/completion-report${result ? "?result=true" : ""}`,
+    { headers: { Authorization: `Bearer ${proof}` }, credentialScope: "attempt", skipUnauthorizedHandler: true, signal, retries: 0 },
+  );
+}

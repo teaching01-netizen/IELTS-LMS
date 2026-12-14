@@ -12,8 +12,10 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"example.com/ielts-proctoring/internal/auth"
+	"example.com/ielts-proctoring/internal/delivery"
 	"example.com/ielts-proctoring/internal/platform/apperrors"
 	"example.com/ielts-proctoring/internal/platform/httpx"
+	"example.com/ielts-proctoring/internal/sat"
 	"example.com/ielts-proctoring/internal/satlearning"
 	"example.com/ielts-proctoring/internal/schedules"
 )
@@ -236,5 +238,66 @@ func practiceCompletedAttemptsHandler(app *App) http.HandlerFunc {
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"attempts": attempts})
+	}
+}
+
+// Legacy dashboard exits logged the student out after submission. Authenticate
+// this read independently with the original practice capability and browser.
+// Never reissue a session or accept a revoked attempt token as proof.
+func completionReportHandler(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		schedule := chi.URLParam(r, "scheduleID")
+		secret, writer, _ := strings.Cut(bearerOf(r), ".")
+		address, err := practiceEntryAddress(schedule, secret)
+		denied := apperrors.New(apperrors.CodeForbidden, "Score report unavailable.")
+		if err != nil || writer == "" || len(writer) > 128 {
+			httpx.WriteError(w, r, denied)
+			return
+		}
+		if app.DB == nil || app.Delivery == nil {
+			httpx.WriteError(w, r, apperrors.New(apperrors.CodeServiceUnavailable, "Score service unavailable."))
+			return
+		}
+		ctx := r.Context()
+		var id sql.NullString
+		err = app.DB.QueryRowContext(ctx, `SELECT IF(COUNT(*)=1,MIN(a.id),NULL)
+    FROM users u JOIN student_attempts a ON a.user_id=u.id
+    JOIN attempt_sessions g ON g.attempt_id=a.id AND g.schedule_id=a.schedule_id AND g.user_id=u.id
+    WHERE u.email=? AND u.role='student' AND u.state='active' AND a.schedule_id=?
+      AND g.client_session_id=? AND g.credential_policy='sitting_v1'
+      AND g.revocation_reason='logout_all' AND g.lease_epoch=a.lease_epoch
+      AND a.delivery_status='submitted' AND a.submitted_at < g.revoked_at + INTERVAL 1 SECOND
+      AND COALESCE(a.proctor_status,'active') <> 'terminated'`, address, schedule, writer).Scan(&id)
+		if err != nil {
+			httpx.WriteError(w, r, MapDBError(err))
+			return
+		}
+		sess := SessionOf(ctx)
+		if !id.Valid || sess != nil {
+			httpx.WriteError(w, r, denied)
+			return
+		}
+		policy, err := app.Delivery.StudentPolicyState(ctx, schedule, id.String)
+		if err != nil {
+			httpx.WriteError(w, r, MapDBError(err))
+			return
+		}
+		if r.URL.Query().Get("result") != "true" {
+			httpx.WriteJSON(w, http.StatusOK, policy)
+			return
+		}
+		var result *sat.AssessmentResult
+		if policy.ReportVisible {
+			result, err = sat.LoadResultForAttempt(ctx, app.DB, id.String)
+			if err == nil {
+				result, err = delivery.StudentSATResult(ctx, app.DB, result)
+			}
+			if err != nil {
+				httpx.WriteError(w, r, MapDBError(err))
+				return
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"result": result})
 	}
 }

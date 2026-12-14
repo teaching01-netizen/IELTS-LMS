@@ -241,13 +241,18 @@ func TestSATCompletionAfterLogoutAllMySQL(t *testing.T) {
 	ctx := context.Background()
 	user := uuid.NewString()
 	const writer = "sat-original-browser"
+	secret := strings.Repeat("ab", 32)
+	address, err := practiceEntryAddress(schedule, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
 	exec := func(query string, args ...any) {
 		t.Helper()
 		if _, err := db.Exec(query, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO users (id,email,display_name,role,state,organization_id) VALUES (?,?,'SAT student','student','active','stale-etag-org')`, user, user+"@example.test")
+	exec(`INSERT INTO users (id,email,display_name,role,state,organization_id) VALUES (?,?,'SAT student','student','active','stale-etag-org')`, user, address)
 	t.Cleanup(func() {
 		exec("DELETE FROM attempt_sessions WHERE attempt_id=?", attempt)
 		exec("UPDATE student_attempts SET user_id=NULL WHERE id=?", attempt)
@@ -259,7 +264,7 @@ func TestSATCompletionAfterLogoutAllMySQL(t *testing.T) {
 	cfg.ExamAccessEnabled = true
 	cfg.ExamAccessMaxHours = 12
 	var token string
-	err := tx.NewRunner(db).WithTxRCRetry(ctx, 3, func(ctx context.Context, q tx.Tx) error {
+	err = tx.NewRunner(db).WithTxRCRetry(ctx, 3, func(ctx context.Context, q tx.Tx) error {
 		var err error
 		token, _, err = auth.IssueExamGrantTx(ctx, q, cfg, user, schedule, attempt, writer, nil, 1, time.Now().UTC(), auth.ExamGrantOptions{})
 		return err
@@ -293,6 +298,23 @@ func TestSATCompletionAfterLogoutAllMySQL(t *testing.T) {
 	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(rec.Body.Bytes(), &data) != nil || len(data) != 1 || data["completionConfirmed"] != true {
 		t.Fatalf("expected only a completion acknowledgement, got %d %s", rec.Code, rec.Body.String())
 	}
+	reportPath := "/api/v1/sat/practice/schedules/" + schedule + "/completion-report"
+	proof := secret + "." + writer
+	denyReport := func(proof string) {
+		t.Helper()
+		if r := probe(reportPath+"?result=true", proof); r.Code != 403 {
+			t.Fatalf("expected denied report, got %d", r.Code)
+		}
+	}
+	if r := probe(reportPath, proof); r.Code != 200 || r.Header().Get("Set-Cookie") != "" || r.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("expected read-only policy, got %d", r.Code)
+	}
+	denyReport(token)
+	denyReport(secret + ".wrong-browser")
+	denyReport(strings.Repeat("cd", 32) + "." + writer)
+	exec("UPDATE attempt_sessions SET revocation_reason='explicit_logout_all' WHERE attempt_id=?", attempt)
+	denyReport(proof)
+	exec("UPDATE attempt_sessions SET revocation_reason='logout_all' WHERE attempt_id=?", attempt)
 	deny(normal, token)
 	deny(strings.Replace(path, writer, "other-browser", 1), token)
 	deny(strings.Replace(path, schedule, uuid.NewString(), 1), token)
@@ -300,17 +322,21 @@ func TestSATCompletionAfterLogoutAllMySQL(t *testing.T) {
 		t.Fatal("accepted invalid signature")
 	}
 	exec("UPDATE users SET state='disabled' WHERE id=?", user)
+	denyReport(proof)
 	deny(path, token)
 	exec("UPDATE users SET state='active' WHERE id=?", user)
 	exec("UPDATE attempt_sessions SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE attempt_id=?", attempt)
 	deny(path, token)
 	exec("UPDATE attempt_sessions SET expires_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR, revocation_reason='security_reset' WHERE attempt_id=?", attempt)
+	denyReport(proof)
 	deny(path, token)
 	exec("UPDATE attempt_sessions SET revocation_reason='logout_all' WHERE attempt_id=?", attempt)
 	exec("UPDATE student_attempts SET proctor_status='terminated' WHERE id=?", attempt)
+	denyReport(proof)
 	deny(path, token)
 	exec("UPDATE student_attempts SET proctor_status='active',submitted_at=UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE WHERE id=?", attempt)
 	deny(path, token)
 	exec("UPDATE student_attempts SET delivery_status='running',submitted_at=NULL,final_submission=NULL,phase='exam' WHERE id=?", attempt)
+	denyReport(proof)
 	deny(path, token)
 }
