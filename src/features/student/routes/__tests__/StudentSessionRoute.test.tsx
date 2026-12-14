@@ -363,7 +363,7 @@ describe("StudentSessionRoute", () => {
     renderRoute("/student/sched-1/alice");
     fireEvent.click(await screen.findByRole("button", { name: "Exit" }));
     expect(navigateMock).toHaveBeenCalledWith("/student/sched-1", {
-      replace: true, state: { satExit },
+      replace: true, state: satExit === "completed" ? { satExit, completedAttemptId: "attempt-1" } : { satExit },
     });
     const { loadSatResumeLocator } = await import("../../../student-delivery/api/satResumeLocator");
     expect(loadSatResumeLocator()?.attemptId).toBe(satExit === "completed" ? undefined : "attempt-1");

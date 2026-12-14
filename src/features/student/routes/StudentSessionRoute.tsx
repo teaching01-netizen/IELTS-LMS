@@ -67,7 +67,9 @@ export function StudentSessionRoute() {
     if (providerKey === 'sat' || providerKey === 'unknown') {
       navigate(scheduleId ? `/student/${scheduleId}` : '/', {
         replace: true,
-        state: { satExit: reason === 'completed' ? 'completed' : 'left' },
+        state: reason === 'completed'
+          ? { satExit: 'completed', completedAttemptId: attemptSnapshot?.id }
+          : { satExit: 'left' },
       });
       return;
     }

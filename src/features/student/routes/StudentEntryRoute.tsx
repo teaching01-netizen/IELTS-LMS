@@ -249,15 +249,28 @@ async function loadScheduleAvailability(scheduleId: string): Promise<ScheduleAva
   }
 }
 
+const SatReleasedReport = React.lazy(() => import("../../student-delivery/ui/transitions/SatReleasedReport"));
+
 export function StudentEntryRoute() {
-  const satExit = useLocation().state?.satExit;
+  const { scheduleId } = useParams();
+  const { satExit, completedAttemptId } = useLocation().state ?? {};
   if (satExit === "completed") {
-    return (
+    const renderReceipt = (action?: React.ReactNode) => (
       <SatEntryStatus
         icon={<CheckCircle2 size={24} aria-hidden="true" />}
         title="Exam complete"
         description="Your SAT exam is complete. You can close this tab."
-      />
+      >
+        {action}
+      </SatEntryStatus>
+    );
+    if (!scheduleId || !completedAttemptId || !getAttemptCredentialStatus(scheduleId, completedAttemptId)) {
+      return renderReceipt();
+    }
+    return (
+      <React.Suspense fallback={renderReceipt()}>
+        <SatReleasedReport key={completedAttemptId} scheduleId={scheduleId} attemptId={completedAttemptId} renderReceipt={renderReceipt} />
+      </React.Suspense>
     );
   }
   return <StudentCheckIn returnedToCheckIn={satExit === "left"} />;
