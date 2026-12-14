@@ -5388,6 +5388,10 @@ paths:
       tags: [sat, results]
       summary: Prepare a private answered-exam PDF for native download
       description: |-
+        Accepts the attempt bearer or a completion.<entrySession>.<writer> bearer
+        for a verified legacy logout. The latter is restricted to its original
+        submission and cannot select another attempt. Downloads recheck access,
+        report visibility and answer-key permission.
         Loads the authorized completed exam and figures on the server, preserving
         the existing A4 landscape layout and image source policy. Returns only
         metadata after the complete optimized PDF is stored. Sets an HttpOnly,

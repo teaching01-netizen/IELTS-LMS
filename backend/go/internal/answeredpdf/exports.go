@@ -23,11 +23,13 @@ var ErrExportUnavailable = errors.New("answeredpdf: export unavailable")
 
 // Binding is server-established identity, never an attempt credential in a URL.
 type Binding struct {
-	Kind      string                `json:"kind"`
-	OwnerID   string                `json:"ownerId"`
-	AttemptID string                `json:"attemptId"`
-	SessionID string                `json:"sessionId,omitempty"`
-	Claims    *crypto.AttemptClaims `json:"claims,omitempty"`
+	CompletionSchedule string                `json:"completionSchedule,omitempty"`
+	CompletionAddress  string                `json:"completionAddress,omitempty"`
+	Kind               string                `json:"kind"`
+	OwnerID            string                `json:"ownerId"`
+	AttemptID          string                `json:"attemptId"`
+	SessionID          string                `json:"sessionId,omitempty"`
+	Claims             *crypto.AttemptClaims `json:"claims,omitempty"`
 	// IncludeAnswerKey identifies the artifact variant. A score-only artifact
 	// must never satisfy a keyed request or the reverse; this bit is part of
 	// the export scope and binding identity.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"example.com/ielts-proctoring/internal/answeredpdf"
 	"example.com/ielts-proctoring/internal/auth"
 	"example.com/ielts-proctoring/internal/delivery"
 	"example.com/ielts-proctoring/internal/platform/apperrors"
@@ -244,41 +245,51 @@ func practiceCompletedAttemptsHandler(app *App) http.HandlerFunc {
 // Legacy dashboard exits logged the student out after submission. Authenticate
 // this read independently with the original practice capability and browser.
 // Never reissue a session or accept a revoked attempt token as proof.
-func completionReportHandler(app *App) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "private, no-store")
-		schedule := chi.URLParam(r, "scheduleID")
-		secret, writer, _ := strings.Cut(bearerOf(r), ".")
-		address, err := practiceEntryAddress(schedule, secret)
-		denied := apperrors.New(apperrors.CodeForbidden, "Score report unavailable.")
-		if err != nil || writer == "" || len(writer) > 128 {
-			httpx.WriteError(w, r, denied)
-			return
-		}
-		if app.DB == nil || app.Delivery == nil {
-			httpx.WriteError(w, r, apperrors.New(apperrors.CodeServiceUnavailable, "Score service unavailable."))
-			return
-		}
-		ctx := r.Context()
-		var id sql.NullString
-		err = app.DB.QueryRowContext(ctx, `SELECT IF(COUNT(*)=1,MIN(a.id),NULL)
+func completionBinding(app *App, r *http.Request, proof string) (answeredpdf.Binding, error) {
+	schedule := chi.URLParam(r, "scheduleID")
+	secret, writer, _ := strings.Cut(proof, ".")
+	address, err := practiceEntryAddress(schedule, secret)
+	if err != nil || writer == "" || len(writer) > 128 {
+		return answeredpdf.Binding{}, apperrors.New(apperrors.CodeForbidden, "Score report unavailable.")
+	}
+	return lookupCompletion(app, r, schedule, address, writer)
+}
+
+// Recheck the same submission on every PDF read using the derived address.
+// The original browser secret never enters the export record.
+func lookupCompletion(app *App, r *http.Request, schedule, address, writer string) (answeredpdf.Binding, error) {
+	if app.DB == nil || app.Delivery == nil {
+		return answeredpdf.Binding{}, apperrors.New(apperrors.CodeServiceUnavailable, "Score service unavailable.")
+	}
+	var id, owner sql.NullString
+	err := app.DB.QueryRowContext(r.Context(), `SELECT IF(COUNT(*)=1,MIN(a.id),NULL), MIN(u.id)
     FROM users u JOIN student_attempts a ON a.user_id=u.id
     JOIN attempt_sessions g ON g.attempt_id=a.id AND g.schedule_id=a.schedule_id AND g.user_id=u.id
     WHERE u.email=? AND u.role='student' AND u.state='active' AND a.schedule_id=?
       AND g.client_session_id=? AND g.credential_policy='sitting_v1'
       AND g.revocation_reason='logout_all' AND g.lease_epoch=a.lease_epoch
       AND a.delivery_status='submitted' AND a.submitted_at < g.revoked_at + INTERVAL 1 SECOND
-      AND COALESCE(a.proctor_status,'active') <> 'terminated'`, address, schedule, writer).Scan(&id)
+      AND COALESCE(a.proctor_status,'active') <> 'terminated'`, address, schedule, writer).Scan(&id, &owner)
+	if err != nil {
+		return answeredpdf.Binding{}, MapDBError(err)
+	}
+	if !id.Valid || !owner.Valid || SessionOf(r.Context()) != nil {
+		return answeredpdf.Binding{}, apperrors.New(apperrors.CodeForbidden, "Score report unavailable.")
+	}
+	return answeredpdf.Binding{Kind: "student", OwnerID: owner.String, AttemptID: id.String, SessionID: writer, CompletionSchedule: schedule, CompletionAddress: address}, nil
+}
+
+func completionReportHandler(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		binding, err := completionBinding(app, r, bearerOf(r))
 		if err != nil {
-			httpx.WriteError(w, r, MapDBError(err))
+			httpx.WriteError(w, r, err)
 			return
 		}
-		sess := SessionOf(ctx)
-		if !id.Valid || sess != nil {
-			httpx.WriteError(w, r, denied)
-			return
-		}
-		policy, err := app.Delivery.StudentPolicyState(ctx, schedule, id.String)
+		ctx := r.Context()
+		schedule := binding.CompletionSchedule
+		policy, err := app.Delivery.StudentPolicyState(ctx, schedule, binding.AttemptID)
 		if err != nil {
 			httpx.WriteError(w, r, MapDBError(err))
 			return
@@ -289,7 +300,7 @@ func completionReportHandler(app *App) http.HandlerFunc {
 		}
 		var result *sat.AssessmentResult
 		if policy.ReportVisible {
-			result, err = sat.LoadResultForAttempt(ctx, app.DB, id.String)
+			result, err = sat.LoadResultForAttempt(ctx, app.DB, binding.AttemptID)
 			if err == nil {
 				result, err = delivery.StudentSATResult(ctx, app.DB, result)
 			}

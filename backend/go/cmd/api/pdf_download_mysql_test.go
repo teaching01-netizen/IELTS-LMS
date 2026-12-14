@@ -190,6 +190,51 @@ func TestPreparedPDFRoutesMySQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	request("GET", staffPrepared.DownloadURL, "", staffCookie, true, 404)
+	// A pre-deployment logout has no usable attempt bearer. Verify the original
+	// browser independently, including on reads after the teacher changes policy.
+	secret := strings.Repeat("ab", 32)
+	address, err := practiceEntryAddress(f.scheduleID, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var writer string
+	if err := f.db.QueryRow("SELECT active_client_session_id FROM student_attempts WHERE id=?", f.attemptID).Scan(&writer); err != nil {
+		t.Fatal(err)
+	}
+	exec("UPDATE users SET email=? WHERE id=(SELECT user_id FROM student_attempts WHERE id=?)", address, f.attemptID)
+	exec("UPDATE attempt_sessions SET revoked_at=UTC_TIMESTAMP(6),revocation_reason='logout_all',credential_policy='sitting_v1', lease_epoch=1 WHERE attempt_id=?", f.attemptID)
+	exec("INSERT INTO sat_activity_policies(schedule_id,policy_revision,report_visible,include_answer_key_in_pdf) VALUES (?,1,true,true)", f.scheduleID)
+	path := "/api/v1/sat-answered-pdf/schedules/" + f.scheduleID + "/prepare"
+	f.bearer = "completion." + secret + ".wrong"
+	request("POST", path, `{}`, nil, false, 403)
+	f.bearer = "completion." + secret + "." + writer
+	request("POST", path+"?attemptId=other", `{}`, nil, false, 403)
+	recovered := func() (answeredpdf.PreparedExport, *http.Cookie) {
+		rec := request("POST", path, `{"view":null,"includeAnswerKey":true}`, nil, false, 200)
+		var p answeredpdf.PreparedExport
+		if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p, rec.Result().Cookies()[0]
+	}
+	keyed, kc := recovered()
+	keyedDoc := request("GET", keyed.DownloadURL, "", kc, false, 200)
+	if n, err := api.PageCount(t.Context(), bytes.NewReader(keyedDoc.Body.Bytes()), nil); err != nil || n <= pages {
+		t.Fatalf("missing key pages: %d %v", n, err)
+	}
+	exec("UPDATE sat_activity_policies SET include_answer_key_in_pdf=false WHERE schedule_id=?", f.scheduleID)
+	request("GET", keyed.DownloadURL, "", kc, false, 404)
+	plain, pc := recovered()
+	plainDoc := request("GET", plain.DownloadURL, "", pc, false, 200)
+	if n, err := api.PageCount(t.Context(), bytes.NewReader(plainDoc.Body.Bytes()), nil); err != nil || n != pages {
+		t.Fatalf("wrong answer-only pages: %d %v", n, err)
+	}
+	exec("UPDATE sat_activity_policies SET report_visible=FALSE WHERE schedule_id=?", f.scheduleID)
+	request("GET", plain.DownloadURL, "", pc, false, 403)
+	exec("UPDATE sat_activity_policies SET report_visible=TRUE WHERE schedule_id=?", f.scheduleID)
+	exec("UPDATE attempt_sessions SET revocation_reason='security_reset' WHERE attempt_id=?", f.attemptID)
+	request("GET", plain.DownloadURL, "", pc, false, 404)
+	exec("UPDATE sat_pdf_exports SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE attempt_id=?", f.attemptID)
 	// Missing media must leave no usable new grant or partial file.
 	exec(`UPDATE assessment_question_revisions qr JOIN assessment_exam_questions eq ON eq.question_revision_id=qr.id JOIN assessment_modules m ON m.id=eq.module_id JOIN assessment_sections s ON s.id=m.section_id SET qr.prompt='{"version":2,"nodes":[],"document":{"type":"doc","content":[{"type":"image","attrs":{"assetId":"missing-asset","alt":"Missing"}}]}}' WHERE s.exam_version_id=(SELECT published_version_id FROM student_attempts WHERE id=?)`, f.attemptID)
 	// A fresh service sees the changed fixture rather than its immutable version cache.

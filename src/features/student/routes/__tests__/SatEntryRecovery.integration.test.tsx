@@ -10,6 +10,7 @@ import { ensureClientSessionIdForStudentKey } from "../../../../services/student
 import { StudentEntryRoute } from "../StudentEntryRoute";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
@@ -70,6 +71,15 @@ function mountEntry(
         });
       if (url.includes("/auth/student/schedules/"))
         return respond({ id: "sat-room", providerKey: "sat", status: "live" });
+      if (url === "/api/v1/sat-answered-pdf/schedules/sat-room/prepare") {
+        const expected = resumeError ? `completion.${"ab".repeat(32)}.${writer}` : "exam-proof";
+        if (new Headers(init?.headers).get("Authorization") !== `Bearer ${expected}`)
+          return new Response("{}", { status: 403 });
+        return Response.json({
+          downloadUrl: `/api/v1/sat-answered-pdf/downloads/${"a".repeat(32)}`,
+          filename: "Exam.pdf", sizeBytes: 123, expiresAt: new Date(Date.now() + 60000).toISOString(),
+        });
+      }
       if (url.includes("/completion-report")) {
         const auth = new Headers(init?.headers).get("Authorization");
         if (auth !== `Bearer ${"ab".repeat(32)}.${writer}`) return new Response("{}", { status: 403 });
@@ -206,10 +216,17 @@ it("resumes the requested room when the last-used locator belongs to another roo
   expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
 });
 
+async function downloadFromReport() {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  fireEvent.click(await screen.findByRole("button", { name: "Download exam PDF" }));
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+}
+
 it("shows the verified score on an older completed dashboard without resuming delivery", async () => {
   mountEntry("direct", undefined, false, "other-room", "completed");
   fireEvent.click(await screen.findByRole("button", { name: "View score report" }, { timeout: 5000 }));
   expect(await screen.findByRole("region", { name: "Score report" })).toBeVisible();
+  await downloadFromReport();
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/sessions/"))).toBe(false);
 });
 
@@ -246,6 +263,7 @@ it.each([false, true])("recovers only the report after logout with expired grant
   mountEntry("direct", "EXAM_ACCESS_REVOKED", expired);
   fireEvent.click(await screen.findByRole("button", { name: "View score report" }, { timeout: 5000 }));
   expect(await screen.findByRole("region", { name: "Score report" })).toBeVisible();
+  await downloadFromReport();
   expect(findSittingAttemptCredential("sat-room")).toBeNull();
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/entry"))).toBe(false);
 });

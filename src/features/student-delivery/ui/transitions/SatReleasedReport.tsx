@@ -48,7 +48,20 @@ export default function SatReleasedReport({
 
   if (!visible || !report.isSuccess || !classroomReport(report.data.result)) return renderReceipt();
   if (openedRevision === revision) {
-    return <SatCompleteScreen result={report.data.result} onExit={() => setOpenedRevision(null)} />;
+    return (
+      <SatCompleteScreen
+        result={report.data.result}
+        onExit={() => setOpenedRevision(null)}
+        answerKeysAllowed={policy.data.includeAnswerKeyInPdf}
+        answered={{
+          key: `student:${scheduleId}:${attemptId}`,
+          sections: [],
+          preparePdf: (request, signal) => completionProof
+            ? assessmentDeliveryApi.logoutReportPdf(scheduleId, completionProof, request, signal)
+            : assessmentDeliveryApi.answeredExamPdf(scheduleId, attemptId, request, signal),
+        }}
+      />
+    );
   }
   return renderReceipt(
     <SatEntryButton

@@ -66,24 +66,37 @@ func prepareAnsweredPDFHandler(app *App, student bool) http.HandlerFunc {
 			if !ok {
 				return
 			}
-			claims, err := verifyAttemptReadBearer(app, r, bearer)
-			if err != nil {
-				writeAttemptVerificationError(w, r, err)
-				return
-			}
-			if claims.ScheduleID != chi.URLParam(r, "scheduleID") || claims.ClientSessionID == "" {
-				httpx.WriteError(w, r, apperrors.New(apperrors.CodeForbidden, "Attempt credential does not match the schedule."))
-				return
-			}
-			binding = answeredpdf.Binding{Kind: "student", OwnerID: claims.UserID, AttemptID: claims.AttemptID, SessionID: claims.ClientSessionID, Claims: &claims}
-			if selected := strings.TrimSpace(r.URL.Query().Get("attemptId")); selected != "" && selected != claims.AttemptID {
-				if err := app.Delivery.AuthorizeStudentSATCompletedPDF(r.Context(), claims, selected); err != nil {
-					httpx.WriteError(w, r, MapDBError(err))
+			if proof, recovered := strings.CutPrefix(bearer, "completion."); recovered {
+				var err error
+				binding, err = completionBinding(app, r, proof)
+				if err != nil {
+					httpx.WriteError(w, r, err)
 					return
 				}
-				binding.AttemptID = selected
+				if r.URL.Query().Has("attemptId") {
+					httpx.WriteError(w, r, apperrors.New(apperrors.CodeForbidden, "Cannot select another submission."))
+					return
+				}
+			} else {
+				claims, err := verifyAttemptReadBearer(app, r, bearer)
+				if err != nil {
+					writeAttemptVerificationError(w, r, err)
+					return
+				}
+				if claims.ScheduleID != chi.URLParam(r, "scheduleID") || claims.ClientSessionID == "" {
+					httpx.WriteError(w, r, apperrors.New(apperrors.CodeForbidden, "Attempt credential does not match the schedule."))
+					return
+				}
+				binding = answeredpdf.Binding{Kind: "student", OwnerID: claims.UserID, AttemptID: claims.AttemptID, SessionID: claims.ClientSessionID, Claims: &claims}
+				if selected := strings.TrimSpace(r.URL.Query().Get("attemptId")); selected != "" && selected != claims.AttemptID {
+					if err := app.Delivery.AuthorizeStudentSATCompletedPDF(r.Context(), claims, selected); err != nil {
+						httpx.WriteError(w, r, MapDBError(err))
+						return
+					}
+					binding.AttemptID = selected
+				}
+				expiryLimit = time.Unix(claims.Exp, 0)
 			}
-			expiryLimit = time.Unix(claims.Exp, 0)
 		} else {
 			sess := requireRole(w, r, auth.RoleAdmin, auth.RoleAdminObserver, auth.RoleGrader, auth.RoleProctor)
 			if sess == nil {
@@ -154,7 +167,7 @@ func prepareAnsweredPDFHandler(app *App, student bool) http.HandlerFunc {
 			var exam *delivery.AnsweredExam
 			var err error
 			if student {
-				exam, err = app.Delivery.AnsweredExamForStudentWithKey(ctx, binding.Claims.ScheduleID, binding.AttemptID, binding.Claims.ScheduleID, includeKey)
+				exam, err = app.Delivery.AnsweredExamForStudentWithKey(ctx, chi.URLParam(r, "scheduleID"), binding.AttemptID, chi.URLParam(r, "scheduleID"), includeKey)
 			} else {
 				exam, err = app.Delivery.AnsweredExamWithKey(ctx, binding.AttemptID, includeKey)
 			}
@@ -219,19 +232,27 @@ func downloadAnsweredPDFHandler(app *App) http.HandlerFunc {
 		}
 		binding := record.Binding
 		if binding.Kind == "student" {
-			if binding.Claims == nil || app.Delivery == nil {
-				pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
-				return
-			}
-			claims, err := auth.VerifyAttemptReadBinding(r.Context(), app.DB, time.Now().UTC(), *binding.Claims)
-			if err != nil || claims.UserID != binding.OwnerID || claims.ClientSessionID != binding.SessionID {
-				pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
-				return
-			}
-			if claims.AttemptID != binding.AttemptID {
-				if err := app.Delivery.AuthorizeStudentSATCompletedPDF(r.Context(), claims, binding.AttemptID); err != nil {
+			if binding.CompletionSchedule != "" {
+				current, err := lookupCompletion(app, r, binding.CompletionSchedule, binding.CompletionAddress, binding.SessionID)
+				if err != nil || current.AttemptID != binding.AttemptID || current.OwnerID != binding.OwnerID {
 					pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
 					return
+				}
+			} else {
+				if binding.Claims == nil || app.Delivery == nil {
+					pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
+					return
+				}
+				claims, err := auth.VerifyAttemptReadBinding(r.Context(), app.DB, time.Now().UTC(), *binding.Claims)
+				if err != nil || claims.UserID != binding.OwnerID || claims.ClientSessionID != binding.SessionID {
+					pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
+					return
+				}
+				if claims.AttemptID != binding.AttemptID {
+					if err := app.Delivery.AuthorizeStudentSATCompletedPDF(r.Context(), claims, binding.AttemptID); err != nil {
+						pdfExportError(w, r, answeredpdf.ErrExportUnavailable)
+						return
+					}
 				}
 			}
 			visible, err := app.Delivery.ReportVisible(r.Context(), binding.AttemptID)

@@ -456,6 +456,13 @@ export const assessmentDeliveryApi = {
     );
   },
 
+  logoutReportPdf(scheduleId: string, proof: string, body: PrepareAnsweredExamPdfRequest, signal: AbortSignal) {
+    return prepareAnsweredExamPdf(
+      `/api/v1/sat-answered-pdf/schedules/${encodeURIComponent(scheduleId)}/prepare`,
+      body, signal, { Authorization: `Bearer completion.${proof}` }
+    );
+  },
+
   logoutReportPolicy(scheduleId: string, proof: string, signal: AbortSignal) {
     return readLogoutReport<SatLivePolicy>(scheduleId, proof, signal, false);
   },
