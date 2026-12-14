@@ -375,6 +375,10 @@ function StudentCheckIn({ returnedToCheckIn }: { returnedToCheckIn: boolean }) {
     setResumeState({ kind: "checking" });
     void promise.then((result) => {
       if (!active) return;
+      if (result.kind === "completion-confirmed") {
+        navigate(`/student/${encodeURIComponent(scheduleId)}`, { replace: true, state: { satExit: "completed" } });
+        return;
+      }
       if (result.kind === "resumed") {
         setResumeState({ kind: "resumable", route: result.route });
         if (isSat && !result.terminal) {

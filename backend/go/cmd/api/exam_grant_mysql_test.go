@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"example.com/ielts-proctoring/internal/attempts"
 	"example.com/ielts-proctoring/internal/auth"
 	"example.com/ielts-proctoring/internal/platform/clock"
+	"example.com/ielts-proctoring/internal/platform/config"
 	"example.com/ielts-proctoring/internal/platform/crypto"
 	"example.com/ielts-proctoring/internal/platform/tx"
 	"github.com/google/uuid"
@@ -231,4 +233,84 @@ func TestExamGrantBrowserLogoutDoesNotRevokeAnotherDeviceMySQL(t *testing.T) {
 	if session, err := auth.LookupSession(context.Background(), f.db, cfg, cookies[1]); err != nil || session == nil {
 		t.Fatalf("other account session was revoked: %v", err)
 	}
+}
+
+func TestSATCompletionAfterLogoutAllMySQL(t *testing.T) {
+	db := staleETagTestDB(t)
+	schedule, attempt, _, _, _ := seedStaleETagExam(t, db)
+	ctx := context.Background()
+	user := uuid.NewString()
+	const writer = "sat-original-browser"
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO users (id,email,display_name,role,state,organization_id) VALUES (?,?,'SAT student','student','active','stale-etag-org')`, user, user+"@example.test")
+	t.Cleanup(func() {
+		exec("DELETE FROM attempt_sessions WHERE attempt_id=?", attempt)
+		exec("UPDATE student_attempts SET user_id=NULL WHERE id=?", attempt)
+		exec("DELETE FROM users WHERE id=?", user)
+	})
+	exec("UPDATE student_attempts SET user_id=?,active_client_session_id=? WHERE id=?", user, writer, attempt)
+	cfg := config.Load()
+	cfg.AuthSecret = submitTestSecret
+	cfg.ExamAccessEnabled = true
+	cfg.ExamAccessMaxHours = 12
+	var token string
+	err := tx.NewRunner(db).WithTxRCRetry(ctx, 3, func(ctx context.Context, q tx.Tx) error {
+		var err error
+		token, _, err = auth.IssueExamGrantTx(ctx, q, cfg, user, schedule, attempt, writer, nil, 1, time.Now().UTC(), auth.ExamGrantOptions{})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := BuildRouter(BuildApp(cfg, db))
+	probe := func(url, proof string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		req.Header.Set("Authorization", "Bearer "+proof)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+	normal := "/api/v1/student/sessions/" + schedule + "?refreshAttemptCredential=true&clientSessionId=" + writer
+	path := normal + "&acceptCompletion=true"
+	deny := func(url, proof string) {
+		t.Helper()
+		rec := probe(url, proof)
+		if rec.Code != 403 || decodeCode(t, rec) != "EXAM_ACCESS_REVOKED" {
+			t.Fatalf("expected recovery, got %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	exec("UPDATE student_attempts SET delivery_status='submitted',phase='post-exam',final_submission='{}',submitted_at=UTC_TIMESTAMP(6) WHERE id=?", attempt)
+	if err := auth.RevokeAllSessions(ctx, db, user, "logout_all", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	rec := probe(path, token)
+	var data map[string]any
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(rec.Body.Bytes(), &data) != nil || len(data) != 1 || data["completionConfirmed"] != true {
+		t.Fatalf("expected only a completion acknowledgement, got %d %s", rec.Code, rec.Body.String())
+	}
+	deny(normal, token)
+	deny(strings.Replace(path, writer, "other-browser", 1), token)
+	deny(strings.Replace(path, schedule, uuid.NewString(), 1), token)
+	if rec := probe(path, token+"invalid"); rec.Code < 400 {
+		t.Fatal("accepted invalid signature")
+	}
+	exec("UPDATE users SET state='disabled' WHERE id=?", user)
+	deny(path, token)
+	exec("UPDATE users SET state='active' WHERE id=?", user)
+	exec("UPDATE attempt_sessions SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE attempt_id=?", attempt)
+	deny(path, token)
+	exec("UPDATE attempt_sessions SET expires_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR, revocation_reason='security_reset' WHERE attempt_id=?", attempt)
+	deny(path, token)
+	exec("UPDATE attempt_sessions SET revocation_reason='logout_all' WHERE attempt_id=?", attempt)
+	exec("UPDATE student_attempts SET proctor_status='terminated' WHERE id=?", attempt)
+	deny(path, token)
+	exec("UPDATE student_attempts SET proctor_status='active',submitted_at=UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE WHERE id=?", attempt)
+	deny(path, token)
+	exec("UPDATE student_attempts SET delivery_status='running',submitted_at=NULL,final_submission=NULL,phase='exam' WHERE id=?", attempt)
+	deny(path, token)
 }

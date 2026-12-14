@@ -28,6 +28,7 @@ import {
 } from "../../../utils/studentObservability";
 
 interface ResumeSessionResponse {
+  completionConfirmed?: boolean;
   attempt?: unknown | null;
   attemptCredential?: BackendAttemptCredential | null;
   clientSessionId?: string | null;
@@ -36,6 +37,7 @@ interface ResumeSessionResponse {
 
 export type SatResumeResult =
   | { kind: "resumed"; attempt: StudentAttempt; route: string; terminal: boolean }
+  | { kind: "completion-confirmed" }
   | { kind: "no-attempt" }
   | { kind: "unauthenticated" }
   | { kind: "recovery-required"; reason: "expired" | "revoked" | "ownership" }
@@ -106,9 +108,14 @@ export async function resumeSatStudentSession(input: {
 
   try {
     const session = await backendGet<ResumeSessionResponse>(
-      studentSessionTransport.paths.resume(scheduleId, requestedWriterId),
+      studentSessionTransport.paths.resume(scheduleId, requestedWriterId, Boolean(grant)),
       { retries: 0, timeout: 8_000, ...sittingGrantRequestConfig(grant) }
     );
+    if (grant && session.completionConfirmed === true) {
+      clearAttemptCredential({ scheduleId, id: grant.attemptId }, grant.attemptToken);
+      if (locator?.attemptId === grant.attemptId) clearSatResumeLocator();
+      return finish({ kind: "completion-confirmed" });
+    }
     if (!session.attempt || typeof session.attempt !== "object") {
       if (matchesSatResumeLocator(locator, { scheduleId })) clearSatResumeLocator();
       emitResumeMetric(

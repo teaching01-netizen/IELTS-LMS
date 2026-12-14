@@ -72,6 +72,10 @@ function mountEntry(
         return respond({ id: "sat-room", providerKey: "sat", status: "live" });
       if (url.includes("/student/sessions/sat-room?")) {
         const authorization = new Headers(init?.headers).get("Authorization");
+        if (resumeError === "completed-before-logout" && authorization === "Bearer exam-proof" &&
+          new URL(url, location.origin).searchParams.get("acceptCompletion") === "true") {
+          return respond({ completionConfirmed: true });
+        }
         if (resumeError && authorization === "Bearer exam-proof")
           return new Response(
             JSON.stringify({
@@ -136,6 +140,17 @@ it.each(["direct", "link"])(
   async (entry) => {
     mountEntry(entry);
     expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
+  }
+);
+
+it.each(["direct", "link"])(
+  "shows only the server-confirmed finish page after a pre-fix logout on %s entry",
+  async (entry) => {
+    mountEntry(entry, "completed-before-logout", false, entry === "direct" ? "other-room" : "sat-room");
+    expect(await screen.findByText("Exam complete")).toBeInTheDocument();
+    expect(screen.queryByText("Original SAT sitting")).not.toBeInTheDocument();
+    expect(findSittingAttemptCredential("sat-room")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/student/sessions/"))).toHaveLength(1);
   }
 );
 

@@ -134,7 +134,22 @@ func v1SessionInner(app *App, w http.ResponseWriter, r *http.Request) {
 			telemetry.SetGauge(telemetry.MStudentResumeRecoveryMS, float64(time.Since(startedAt).Milliseconds()))
 		}()
 	}
-	sess := requireStudentProjectionIdentity(w, r, app)
+	sess, verifyErr := studentProjectionIdentity(w, r, app)
+	if verifyErr != nil {
+		if e, ok := apperrors.As(verifyErr); ok && e.Code == apperrors.CodeExamAccessRevoked && resumeProbe && r.URL.Query().Get("acceptCompletion") == "true" {
+			confirmed, err := submittedBeforeLogout(app, r)
+			if err != nil {
+				httpx.WriteError(w, r, MapDBError(err))
+				return
+			}
+			if confirmed {
+				w.Header().Set("Cache-Control", "no-store")
+				httpx.WriteJSON(w, http.StatusOK, map[string]bool{"completionConfirmed": true})
+				return
+			}
+		}
+		writeAttemptVerificationError(w, r, verifyErr)
+	}
 	if sess == nil {
 		if resumeProbe {
 			telemetry.IncCounter(telemetry.MStudentResumeFailureTotal, "reason", "unauthenticated")

@@ -43,7 +43,7 @@ export interface StudentSessionTransport {
       candidateId: string,
       clientSessionId: string,
     ) => string;
-    resume: (scheduleId: string, clientSessionId: string) => string;
+    resume: (scheduleId: string, clientSessionId: string, acceptCompletion?: boolean) => string;
     precheck: (scheduleId: string) => string;
     bootstrap: (scheduleId: string) => string;
     heartbeat: (scheduleId: string, responseMode?: HeartbeatResponseMode) => string;
@@ -75,8 +75,9 @@ export const studentSessionTransport: StudentSessionTransport = {
           clientSessionId,
         }),
       ),
-    resume: (scheduleId, clientSessionId) => {
+    resume: (scheduleId, clientSessionId, acceptCompletion) => {
       const params = new URLSearchParams({ refreshAttemptCredential: 'true' });
+      if (acceptCompletion) params.set('acceptCompletion', 'true');
       params.set('clientSessionId', clientSessionId);
       return appendQuery(`/v1/student/sessions/${scheduleId}`, params);
     },

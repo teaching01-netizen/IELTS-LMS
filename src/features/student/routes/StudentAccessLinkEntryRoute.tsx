@@ -356,6 +356,10 @@ export function StudentAccessLinkEntryRoute() {
     setResumeState({ kind: "checking" });
     void promise.then((result) => {
       if (!active) return;
+      if (result.kind === "completion-confirmed") {
+        navigate(`/student/${encodeURIComponent(link.scheduleId)}`, { replace: true, state: { satExit: "completed" } });
+        return;
+      }
       if (result.kind === "resumed") {
         if (!result.terminal) {
           saveSatResumeLocator({

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"time"
 
 	"example.com/ielts-proctoring/internal/auth"
 	"example.com/ielts-proctoring/internal/platform/apperrors"
@@ -54,25 +55,63 @@ func attemptSubmissionReceiptHandler(app *App) http.HandlerFunc {
 // request-local identity is deliberately not installed as SessionOf: it cannot
 // authorize registration, transfer requests, or account/staff operations.
 func requireStudentProjectionIdentity(w http.ResponseWriter, r *http.Request, app *App) *auth.Session {
+	sess, err := studentProjectionIdentity(w, r, app)
+	if err != nil {
+		writeAttemptVerificationError(w, r, err)
+	}
+	return sess
+}
+
+// Only the session resume handler can turn a rejected bearer into a
+// completion acknowledgement. No rejected bearer produces a session.
+func studentProjectionIdentity(w http.ResponseWriter, r *http.Request, app *App) (*auth.Session, error) {
 	if r.Header.Get("Authorization") == "" {
-		return requireStudentDeps(w, r, app)
+		return requireStudentDeps(w, r, app), nil
 	}
 	bearer, ok := requireBearer(w, r)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	claims, err := verifyAttemptReadBearer(app, r, bearer)
 	if err != nil {
-		writeAttemptVerificationError(w, r, err)
-		return nil
+		return nil, err
 	}
 	if claims.CredentialPolicy != auth.ExamCredentialSitting || claims.ScheduleID != chi.URLParam(r, "scheduleID") {
 		httpx.WriteError(w, r, apperrors.New(apperrors.CodeForbidden, "This credential cannot read the requested exam sitting."))
-		return nil
+		return nil, nil
 	}
 	if app.Student == nil || app.DB == nil {
 		httpx.WriteError(w, r, apperrors.New(apperrors.CodeServiceUnavailable, "Student service is unavailable."))
-		return nil
+		return nil, nil
 	}
-	return &auth.Session{UserID: claims.UserID, Role: auth.RoleStudent, AttemptCredential: &claims}
+	return &auth.Session{UserID: claims.UserID, Role: auth.RoleStudent, AttemptCredential: &claims}, nil
+}
+
+// Legacy SAT Back to dashboard revoked all sessions after submission. A
+// signed, unexpired record of that exact logout can only confirm the earlier
+// submission. Never return a projection, score, identity, or new credential.
+func submittedBeforeLogout(app *App, r *http.Request) (bool, error) {
+	now := time.Now().UTC()
+	c, err := auth.VerifyAttemptTokenStateless(app.Config, now, bearerOf(r))
+	if err != nil || c.CredentialPolicy != auth.ExamCredentialSitting || c.TokenID == "" ||
+		c.ScheduleID != chi.URLParam(r, "scheduleID") || c.LeaseEpoch == nil ||
+		c.ClientSessionID == "" || c.ClientSessionID != r.URL.Query().Get("clientSessionId") {
+		return false, nil
+	}
+	// revoked_at has second precision, whereas submitted_at stores microseconds.
+	var confirmed bool
+	err = app.DB.QueryRowContext(r.Context(), `SELECT EXISTS (
+        SELECT 1 FROM attempt_sessions
+        JOIN student_attempts a ON a.id = attempt_sessions.attempt_id
+          AND a.user_id = attempt_sessions.user_id AND a.schedule_id = attempt_sessions.schedule_id
+        JOIN exam_schedules s ON s.id = a.schedule_id AND s.provider_key = 'sat'
+        WHERE attempt_sessions.token_id = ? AND attempt_sessions.user_id = ?
+          AND attempt_sessions.schedule_id = ? AND attempt_sessions.attempt_id = ?
+          AND attempt_sessions.client_session_id = ? AND attempt_sessions.credential_policy = ?
+          AND attempt_sessions.lease_epoch = ? AND a.lease_epoch = attempt_sessions.lease_epoch
+          AND attempt_sessions.revocation_reason = 'logout_all' AND attempt_sessions.expires_at > ?
+          AND a.delivery_status = 'submitted' AND a.submitted_at < attempt_sessions.revoked_at + INTERVAL 1 SECOND
+          AND COALESCE(a.proctor_status, 'active') <> 'terminated' AND `+auth.ActiveAttemptPrincipalSQL+`
+    )`, c.TokenID, c.UserID, c.ScheduleID, c.AttemptID, c.ClientSessionID, c.CredentialPolicy, *c.LeaseEpoch, now).Scan(&confirmed)
+	return confirmed, err
 }
