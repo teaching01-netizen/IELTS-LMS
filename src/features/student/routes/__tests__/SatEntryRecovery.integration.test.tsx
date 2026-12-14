@@ -70,6 +70,17 @@ function mountEntry(
         });
       if (url.includes("/auth/student/schedules/"))
         return respond({ id: "sat-room", providerKey: "sat", status: "live" });
+      if (url.includes("/sat-policy") || url.includes("/completed-attempts")) {
+        if (resumeError || new Headers(init?.headers).get("Authorization") !== "Bearer exam-proof")
+          return new Response("{}", { status: 403 });
+        if (url.includes("/sat-policy")) return respond({ revision: 1, reportVisible: true });
+        if (url.endsWith("/completed-attempts?attemptId=original-attempt")) {
+          return respond({ result: {
+            releaseStatus: "released",
+            scorePayload: { classroomRaw: { rawCorrect: 1, total: 2, sections: [] } },
+          } });
+        }
+      }
       if (url.includes("/student/sessions/sat-room?")) {
         const authorization = new Headers(init?.headers).get("Authorization");
         if (resumeError === "completed-before-logout" && authorization === "Bearer exam-proof" &&
@@ -184,6 +195,20 @@ it.each(["direct", "link"])(
 it("resumes the requested room when the last-used locator belongs to another room", async () => {
   mountEntry("direct", undefined, false, "other-room");
   expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
+});
+
+it("shows the verified score on an older completed dashboard without resuming delivery", async () => {
+  mountEntry("direct", undefined, false, "other-room", "completed");
+  fireEvent.click(await screen.findByRole("button", { name: "View score report" }, { timeout: 5000 }));
+  expect(await screen.findByRole("region", { name: "Score report" })).toBeVisible();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/sessions/"))).toBe(false);
+});
+
+it("keeps the older dashboard receipt-only if its saved grant expired", async () => {
+  mountEntry("direct", undefined, true, "sat-room", "completed");
+  expect(await screen.findByText("Exam complete")).toBeVisible();
+  expect(screen.queryByText("View score report")).toBeNull();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/sat-policy"))).toBe(false);
 });
 
 it("does not probe a finished SAT sitting after Back to dashboard", async () => {

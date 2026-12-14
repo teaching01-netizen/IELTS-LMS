@@ -264,12 +264,15 @@ export function StudentEntryRoute() {
         {action}
       </SatEntryStatus>
     );
-    if (!scheduleId || !completedAttemptId || !getAttemptCredentialStatus(scheduleId, completedAttemptId)) {
+    // Older dashboard entries saved only satExit. Never guess between sittings
+    // or substitute a different attempt when the exit already identifies one.
+    const attemptId = completedAttemptId ?? (scheduleId && findSittingAttemptCredential(scheduleId)?.attemptId);
+    if (!scheduleId || !attemptId || !getAttemptCredentialStatus(scheduleId, attemptId)) {
       return renderReceipt();
     }
     return (
       <React.Suspense fallback={renderReceipt()}>
-        <SatReleasedReport key={completedAttemptId} scheduleId={scheduleId} attemptId={completedAttemptId} renderReceipt={renderReceipt} />
+        <SatReleasedReport key={attemptId} scheduleId={scheduleId} attemptId={attemptId} renderReceipt={renderReceipt} />
       </React.Suspense>
     );
   }
