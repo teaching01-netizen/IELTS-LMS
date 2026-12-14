@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StudentAccessLinkEntryRoute } from "../StudentAccessLinkEntryRoute";
 import { saveSatResumeLocator } from "../../../student-delivery/infrastructure/satResumeLocator";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthSessionProvider } from "../../../auth/authSession";
-import { storeAttemptCredential } from "../../../../services/attemptCredentialAdapter";
+import { findSittingAttemptCredential, storeAttemptCredential } from "../../../../services/attemptCredentialAdapter";
 import { ensureClientSessionIdForStudentKey } from "../../../../services/studentAttemptRepository";
 import { StudentEntryRoute } from "../StudentEntryRoute";
 
@@ -19,7 +19,8 @@ function mountEntry(
   entry: string,
   resumeError?: string,
   expired = false,
-  locatorSchedule = "sat-room"
+  locatorSchedule = "sat-room",
+  satExit?: "left" | "completed"
 ) {
   saveSatResumeLocator({
     scheduleId: locatorSchedule,
@@ -70,15 +71,17 @@ function mountEntry(
       if (url.includes("/auth/student/schedules/"))
         return respond({ id: "sat-room", providerKey: "sat", status: "live" });
       if (url.includes("/student/sessions/sat-room?")) {
-        if (resumeError)
+        const authorization = new Headers(init?.headers).get("Authorization");
+        if (resumeError && authorization === "Bearer exam-proof")
           return new Response(
             JSON.stringify({
               success: false,
               error: { code: resumeError, message: "Access refused." },
             }),
-            { status: 401, headers: { "content-type": "application/json" } }
+            { status: 403, headers: { "content-type": "application/json" } }
           );
-        if (new Headers(init?.headers).get("Authorization") !== "Bearer exam-proof") {
+        const token = resumeError ? "restored-proof" : "exam-proof";
+        if (authorization !== `Bearer ${token}`) {
           return new Response("{}", { status: 401 });
         }
         return respond({
@@ -98,7 +101,7 @@ function mountEntry(
           },
           clientSessionId: writer,
           attemptCredential: {
-            attemptToken: "exam-proof",
+            attemptToken: token,
             expiresAt: "2099-01-01T00:00:00Z",
             credentialPolicy: "sitting_v1",
           },
@@ -110,7 +113,10 @@ function mountEntry(
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AuthSessionProvider>
-        <MemoryRouter initialEntries={[entry === "link" ? "/join/sat-link" : "/student/sat-room"]}>
+        <MemoryRouter initialEntries={[{
+          pathname: entry === "link" ? "/join/sat-link" : "/student/sat-room",
+          state: satExit ? { satExit } : null,
+        }]}>
           <Routes>
             <Route path="/join/:accessLinkId" element={<StudentAccessLinkEntryRoute />} />
             <Route path="/student/:scheduleId" element={<StudentEntryRoute />} />
@@ -141,6 +147,13 @@ it.each(["direct", "link"])(
       await screen.findByRole("heading", { name: "Exam access needs recovery" })
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Full name")).not.toBeInTheDocument();
+    expect(findSittingAttemptCredential("sat-room")).toBeNull();
+    storeAttemptCredential(
+      { id: "original-attempt", scheduleId: "sat-room", candidateId: "W260260" },
+      { attemptToken: "restored-proof", expiresAt: "2099-01-01T00:00:00Z", credentialPolicy: "sitting_v1" }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry after recovery" }));
+    expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
   }
 );
 
@@ -156,4 +169,25 @@ it.each(["direct", "link"])(
 it("resumes the requested room when the last-used locator belongs to another room", async () => {
   mountEntry("direct", undefined, false, "other-room");
   expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
+});
+
+it("does not probe a finished SAT sitting after Back to dashboard", async () => {
+  mountEntry("direct", "EXAM_ACCESS_REVOKED", false, "sat-room", "completed");
+  expect(await screen.findByText("Exam complete")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Resume exam" })).not.toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/sessions/"))).toBe(false);
+});
+
+it("waits for an explicit resume after leaving the SAT without losing the sitting", async () => {
+  mountEntry("direct", undefined, false, "sat-room", "left");
+  const resume = await screen.findByRole("button", { name: "Resume exam" });
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/student/sessions/"))).toBe(false);
+  fireEvent.click(resume);
+  expect(await screen.findByText("Original SAT sitting")).toBeInTheDocument();
+});
+
+it("retains the grant when another browser owns the sitting", async () => {
+  mountEntry("direct", "LEASE_FENCED");
+  expect(await screen.findByText("Another browser owns this exam")).toBeInTheDocument();
+  expect(findSittingAttemptCredential("sat-room")?.attemptToken).toBe("exam-proof");
 });

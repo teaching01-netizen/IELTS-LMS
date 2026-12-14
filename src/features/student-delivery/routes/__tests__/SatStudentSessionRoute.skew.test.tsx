@@ -12,6 +12,10 @@ vi.mock("../../hooks/useSatExamController", () => ({
   useSatExamController: () => controllerMock.current,
 }));
 
+vi.mock("../../hooks/useEvaSimState", () => ({
+  useEvaSimState: () => ({ state: { eligibility: "ineligible" } }),
+}));
+
 function matchMediaMock(matches: boolean) {
   vi.stubGlobal(
     "matchMedia",
@@ -33,7 +37,8 @@ function moduleState() { const now = new Date().toISOString(); return { phase: "
 
 function skewData(): AssessmentDeliveryBootstrap { const data = moduleData(); return { ...data, sections: [], attempt: { id: "attempt-1", moduleAttempts: [], responses: [] } } as unknown as AssessmentDeliveryBootstrap; }
 
-function routeProps() { return { scheduleId: "schedule-1", attemptId: "attempt-1", candidateId: "candidate-1", runtimeSnapshot: null, liveSocketConnected: false, attemptUpdateToken: 0, onExit: () => undefined } as unknown as Record<string, never>; }
+const exitMock = vi.fn();
+function routeProps() { return { scheduleId: "schedule-1", attemptId: "attempt-1", candidateId: "candidate-1", runtimeSnapshot: null, liveSocketConnected: false, attemptUpdateToken: 0, onExit: exitMock } as unknown as Record<string, never>; }
 
 async function renderRoute() { const { default: React } = await import("react"); seedMock(); const utils = render(React.createElement(SatStudentSessionRoute, routeProps() as never)); const refresh = async () => { const { default: R2 } = await import("react"); utils.rerender(R2.createElement(SatStudentSessionRoute, routeProps() as never)); }; return { ...utils, refresh }; }
 
@@ -81,6 +86,14 @@ function routedBranchData(): AssessmentDeliveryBootstrap {
 
 describe("SatStudentSessionRoute skew hold (Phase 04 T3)", () => {
   beforeEach(() => { cleanup(); window.sessionStorage.clear(); window.localStorage.clear(); vi.clearAllMocks(); vi.useRealTimers(); matchMediaMock(false); });
+
+  it("marks Back to dashboard as a completed exit even before the outer snapshot updates", async () => {
+    const { refresh } = await renderRoute();
+    drive({ ...moduleState(), phase: "complete" }, moduleData(), () => {});
+    await refresh();
+    fireEvent.click(await screen.findByRole("button", { name: "Back to dashboard" }));
+    expect(exitMock).toHaveBeenCalledWith("completed");
+  });
 
   it("holds the previous question UI on a one-frame skew (no spinner, no error)", async () => {
     const data = moduleData(); const state = moduleState();

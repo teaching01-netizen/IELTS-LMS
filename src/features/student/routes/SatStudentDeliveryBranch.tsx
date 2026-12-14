@@ -14,7 +14,14 @@ interface SatStudentDeliveryBranchProps {
   liveSocketConnected: boolean;
   satAttemptUpdateToken: number;
   satBootstrapSeed: SatBootstrapSeed | null;
-  onExit: () => void | Promise<void>;
+  onExit: (reason?: "completed") => void | Promise<void>;
+}
+
+function clearCompletedLocator(scheduleId: string, attemptId: string) {
+  const locator = loadSatResumeLocator();
+  if (locator?.scheduleId === scheduleId && locator.attemptId === attemptId) {
+    clearSatResumeLocator();
+  }
 }
 
 export function SatStudentDeliveryBranch({
@@ -30,7 +37,7 @@ export function SatStudentDeliveryBranch({
     if (!attemptSnapshot.id || !attemptSnapshot.candidateId) return;
     const terminal = getVerifiedTerminalState({ attempt: attemptSnapshot, runtime: runtimeSnapshot });
     if (terminal !== 'not_terminal') {
-      clearSatResumeLocator();
+      clearCompletedLocator(scheduleId, attemptSnapshot.id);
       return;
     }
     const prior = loadSatResumeLocator();
@@ -60,7 +67,10 @@ export function SatStudentDeliveryBranch({
         controlEpoch={attemptSnapshot.controlEpoch}
         bootstrapSeed={satBootstrapSeed}
         initialIsLoading={false}
-        onExit={onExit}
+        onExit={(reason) => {
+          if (reason === "completed") clearCompletedLocator(scheduleId, attemptSnapshot.id);
+          return onExit(reason);
+        }}
         allowRoomRetakes
       />
     </SatWriterLockGate>

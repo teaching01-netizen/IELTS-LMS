@@ -7,7 +7,13 @@ import {
   createStudentClientSessionId,
   satWriterStudentKey,
 } from "@services/studentAttemptRepository";
-import { storeAttemptCredential, findSittingAttemptCredential, sittingAttemptRequestConfig, type BackendAttemptCredential } from "@services/attemptCredentialAdapter";
+import {
+  clearAttemptCredential,
+  findSittingAttemptCredential,
+  sittingGrantRequestConfig,
+  storeAttemptCredential,
+  type BackendAttemptCredential,
+} from "@services/attemptCredentialAdapter";
 import { studentSessionTransport } from "@services/studentSessionTransport";
 import type { StudentAttempt } from "../../../types/studentAttempt";
 import { getVerifiedTerminalState } from "../../student/api/verifiedTerminalState";
@@ -83,7 +89,7 @@ export async function resumeSatStudentSession(input: {
   emitResumeMetric("student_resume_probe_total", scheduleId, "probe");
 
   // The locator candidate is only a hint for finding this browser's existing
-  // writer identity. The server still resolves the attempt from the cookie.
+  // writer identity. The server verifies the sitting grant or account cookie.
   // When there is no usable hint, send a fresh browser-owned id and bind it to
   // the canonical candidate only after the server returns that identity.
   const grant = findSittingAttemptCredential(scheduleId, undefined, locator?.attemptId);
@@ -101,7 +107,7 @@ export async function resumeSatStudentSession(input: {
   try {
     const session = await backendGet<ResumeSessionResponse>(
       studentSessionTransport.paths.resume(scheduleId, requestedWriterId),
-      { retries: 0, timeout: 8_000, ...sittingAttemptRequestConfig(scheduleId, undefined, grant?.attemptId) }
+      { retries: 0, timeout: 8_000, ...sittingGrantRequestConfig(grant) }
     );
     if (!session.attempt || typeof session.attempt !== "object") {
       if (matchesSatResumeLocator(locator, { scheduleId })) clearSatResumeLocator();
@@ -167,8 +173,13 @@ export async function resumeSatStudentSession(input: {
     });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error) {
-      if (error.code === "EXAM_ACCESS_EXPIRED") return finish({ kind: "recovery-required", reason: "expired" });
-      if (error.code === "EXAM_ACCESS_REVOKED") return finish({ kind: "recovery-required", reason: "revoked" });
+      if (error.code === "EXAM_ACCESS_EXPIRED" || error.code === "EXAM_ACCESS_REVOKED") {
+        if (grant) clearAttemptCredential({ scheduleId, id: grant.attemptId }, grant.attemptToken);
+        return finish({
+          kind: "recovery-required",
+          reason: error.code === "EXAM_ACCESS_EXPIRED" ? "expired" : "revoked",
+        });
+      }
       if (["SESSION_ALREADY_ACTIVE", "LEASE_FENCED", "ACTIVE_SESSION_SUPERSEDED"].includes(String(error.code))) {
         return finish({ kind: "recovery-required", reason: "ownership" });
       }

@@ -4,7 +4,6 @@ import { saveSatResumeLocator, loadSatResumeLocator } from "../satResumeLocator"
 const mocks = vi.hoisted(() => ({
   backendGet: vi.fn(),
   findSittingAttemptCredential: vi.fn(),
-  sittingAttemptRequestConfig: vi.fn(),
   storeAttemptCredential: vi.fn(),
   refreshAttemptCredentialForAttempt: vi.fn(),
   ensureClientSessionIdForStudentKey: vi.fn(),
@@ -30,10 +29,10 @@ vi.mock("@services/studentAttemptRepository", () => ({
   refreshAttemptCredentialForAttempt: mocks.refreshAttemptCredentialForAttempt,
 }));
 
-vi.mock("@services/attemptCredentialAdapter", () => ({
+vi.mock("@services/attemptCredentialAdapter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@services/attemptCredentialAdapter")>()),
   storeAttemptCredential: mocks.storeAttemptCredential,
   findSittingAttemptCredential: mocks.findSittingAttemptCredential,
-  sittingAttemptRequestConfig: mocks.sittingAttemptRequestConfig,
 }));
 
 vi.mock("@services/studentSessionTransport", () => ({
@@ -67,7 +66,6 @@ describe("resumeSatStudentSession", () => {
     vi.resetAllMocks();
     window.localStorage.clear();
     mocks.findSittingAttemptCredential.mockReturnValue(null);
-    mocks.sittingAttemptRequestConfig.mockReturnValue({ headers: {}, skipUnauthorizedHandler: true });
     mocks.ensureClientSessionIdForStudentKey.mockImplementation(
       (_schedule: string, key: string, preferred?: string | null) => preferred ?? `writer:${key}`
     );

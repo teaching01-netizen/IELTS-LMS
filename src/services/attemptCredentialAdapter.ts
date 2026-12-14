@@ -203,12 +203,24 @@ function loadAttemptCredential(attempt: AttemptCredentialRef): StoredAttemptCred
   );
 }
 
-export function clearAttemptCredential(attempt: AttemptCredentialRef): void {
-  const credentials = getAttemptCredentialStorage().filter(
-    (candidate) =>
-      !(candidate.attemptId === attempt.id && candidate.scheduleId === attempt.scheduleId)
-  );
-  setAttemptCredentialStorage(credentials);
+export function clearAttemptCredential(attempt: AttemptCredentialRef, rejectedToken?: string): void {
+  // Another tab can replace the shared grant while this tab's request is in flight.
+  // Remove the rejected copy independently without merging an old tab over a new one.
+  for (const storage of [getBrowserStorage("localStorage"), getBrowserStorage("sessionStorage")]) {
+    if (!storage) continue;
+    try {
+      const credentials = parseAttemptCredentialStorage(storage.getItem(STORAGE_KEY_ATTEMPT_CREDENTIALS));
+      const remaining = credentials.filter((candidate) =>
+        candidate.attemptId !== attempt.id || candidate.scheduleId !== attempt.scheduleId ||
+        (rejectedToken !== undefined && candidate.attemptToken !== rejectedToken)
+      );
+      if (remaining.length !== credentials.length) {
+        storage.setItem(STORAGE_KEY_ATTEMPT_CREDENTIALS, JSON.stringify(remaining));
+      }
+    } catch {
+      // Storage may be blocked. Still clean up the other copy.
+    }
+  }
 }
 
 export function storeAttemptCredential(
@@ -318,10 +330,8 @@ async function renewAttemptCredential(
     const resumed = await backendPost<BackendAttemptCredential & {
       attemptId: string; clientSessionId: string;
     }>(`/v2/student/attempts/${encodeURIComponent(attempt.id)}/access:resume`, {}, {
-      headers: { Authorization: `Bearer ${existing.attemptToken}` },
-      credentialScope: "attempt",
+      ...sittingGrantRequestConfig(existing),
       retries: 0,
-      skipUnauthorizedHandler: true,
     });
     if (resumed.attemptId !== attempt.id || resumed.clientSessionId !== clientSessionId) {
       throw new Error("The resumed exam credential does not match this browser.");
@@ -411,11 +421,18 @@ export function findSittingAttemptCredential(
 }
 
 export function sittingAttemptAuthorizationHeaders(scheduleId: string, candidateId?: string, attemptId?: string): Record<string, string> {
-  const grant = findSittingAttemptCredential(scheduleId, candidateId, attemptId);
-  return grant ? { Authorization: `Bearer ${grant.attemptToken}` } : {};
+  return sittingAttemptRequestConfig(scheduleId, candidateId, attemptId).headers ?? {};
 }
 
 export function sittingAttemptRequestConfig(scheduleId: string, candidateId?: string, attemptId?: string): ApiRequestConfig {
-  const headers = sittingAttemptAuthorizationHeaders(scheduleId, candidateId, attemptId);
-  return { headers, skipUnauthorizedHandler: true, ...(headers["Authorization"] ? { credentialScope: "attempt" as const } : {}) };
+  return sittingGrantRequestConfig(findSittingAttemptCredential(scheduleId, candidateId, attemptId));
+}
+
+export function sittingGrantRequestConfig(grant: BackendAttemptCredential | null): ApiRequestConfig {
+  if (!grant) return { headers: {}, skipUnauthorizedHandler: true };
+  return {
+    headers: { Authorization: `Bearer ${grant.attemptToken}` },
+    credentialScope: "attempt",
+    skipUnauthorizedHandler: true,
+  };
 }

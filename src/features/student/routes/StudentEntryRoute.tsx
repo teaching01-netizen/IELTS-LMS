@@ -1,7 +1,7 @@
 import { SAT_RESUME_RECOVERY_COPY, type SatResumeResult } from '../../student-delivery/api/satResume';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clock3, RefreshCw } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { CheckCircle2, Clock3, RefreshCw } from "lucide-react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuthSession } from "../../auth/api/authSession";
 import {
   getStudentEntrySchedule,
@@ -250,6 +250,20 @@ async function loadScheduleAvailability(scheduleId: string): Promise<ScheduleAva
 }
 
 export function StudentEntryRoute() {
+  const satExit = useLocation().state?.satExit;
+  if (satExit === "completed") {
+    return (
+      <SatEntryStatus
+        icon={<CheckCircle2 size={24} aria-hidden="true" />}
+        title="Exam complete"
+        description="Your SAT exam is complete. You can close this tab."
+      />
+    );
+  }
+  return <StudentCheckIn returnedToCheckIn={satExit === "left"} />;
+}
+
+function StudentCheckIn({ returnedToCheckIn }: { returnedToCheckIn: boolean }) {
   const { scheduleId } = useParams<{ scheduleId: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -323,6 +337,10 @@ export function StudentEntryRoute() {
     if (scheduleAvailabilityLoading) {
       return;
     }
+    if (isSat && returnedToCheckIn) {
+      setResumeState({ kind: "not-resumable" });
+      return;
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setResumeState({ kind: "offline", reason: "network" });
       return;
@@ -391,6 +409,7 @@ export function StudentEntryRoute() {
     navigate,
     resumeLocator,
     resumeRetry,
+    returnedToCheckIn,
     scheduleAvailabilityLoading,
     scheduleId,
     session?.user.role,
@@ -833,6 +852,23 @@ export function StudentEntryRoute() {
       <SatLoadingSurface
         label={isSat ? "Reconnecting to your SAT…" : "Reconnecting to your exam…"}
       />
+    );
+  }
+
+  if (
+    isSat && returnedToCheckIn && scheduleId &&
+    (locatorSuggestsSat || findSittingAttemptCredential(scheduleId))
+  ) {
+    return (
+      <SatEntryStatus
+        icon={<RefreshCw size={24} aria-hidden="true" />}
+        title="Exam Check-in"
+        description="You can return to your existing SAT attempt. Your exam timer may still be running."
+      >
+        <SatEntryButton className="mt-6" onClick={() => navigate(`/student/${scheduleId}`, { replace: true })}>
+          Resume exam
+        </SatEntryButton>
+      </SatEntryStatus>
     );
   }
 

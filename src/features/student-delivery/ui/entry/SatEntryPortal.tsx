@@ -155,7 +155,9 @@ export function SatEntryStatus({
   icon,
   title,
   description,
+  children,
 }: {
+  children?: ReactNode;
   icon: ReactNode;
   title: string;
   description: string;
@@ -178,6 +180,7 @@ export function SatEntryStatus({
           <p className="mx-auto mt-2 max-w-sm text-[15px] leading-6 text-[var(--sat-text-secondary)]">
             {description}
           </p>
+          {children}
         </SatPresenceSurface>
       </main>
     </SatEntryPage>

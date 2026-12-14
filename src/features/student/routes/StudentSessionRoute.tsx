@@ -62,35 +62,27 @@ export function StudentSessionRoute() {
   } =
     useStudentSessionRouteData(scheduleId, studentId);
 
-  const navigateToStudentCheckIn = () => {
+  const navigateToStudentCheckIn = (reason?: "completed") => {
     if (providerKey === 'sat') recordSatDiagnostic('explicit_exit', { reason: 'explicit' });
-    void import('../../student-delivery/api/satResumeLocator')
-      .then(({ clearSatResumeLocator }) => clearSatResumeLocator())
-      .catch(() => {
-        // The check-in route must stay reachable if a lazy SAT utility chunk fails to load.
+    if (providerKey === 'sat' || providerKey === 'unknown') {
+      navigate(scheduleId ? `/student/${scheduleId}` : '/', {
+        replace: true,
+        state: { satExit: reason === 'completed' ? 'completed' : 'left' },
       });
-    if (scheduleId) {
-      navigate(`/student/${scheduleId}`);
-    } else {
-      navigate('/');
+      return;
     }
+    navigate(scheduleId ? `/student/${scheduleId}` : '/');
     void logoutAll().catch(() => {
       // Route transition is already complete; auth cleanup is best-effort.
     });
   };
 
   const handleCompletedExit = () => {
-    // ACT completion is the terminal student surface. Navigating back to the
-    // check-in route after logout would immediately reload this route without
-    // auth and show a misleading "Session expired" error. Keep the completed
-    // surface visible so the user can close the tab after exiting.
-    if (providerKey === 'act') {
-      void logoutAll().catch(() => {
-        // Completion is already settled; auth cleanup is best-effort.
-      });
-      return;
-    }
-    navigateToStudentCheckIn();
+    // ACT stays on its completion screen. IELTS returns to check-in.
+    if (providerKey !== 'act') return navigateToStudentCheckIn();
+    void logoutAll().catch(() => {
+      // Completion is already settled. Auth owns logout recovery.
+    });
   };
 
   // Auth window stays provider-agnostic (excluded from the flicker assertion).

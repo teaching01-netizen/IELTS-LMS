@@ -93,7 +93,7 @@ export interface SatStudentSessionRouteProps {
   bootstrapSeed?: SatBootstrapSeed | null;
   initialIsLoading?: boolean;
   allowRoomRetakes?: boolean;
-  onExit: () => void | Promise<void>;
+  onExit: (reason?: "completed") => void | Promise<void>;
 }
 
 function assertNever(surface: never): never {
@@ -614,7 +614,7 @@ export function SatStudentSessionRoute({
         renderComplete={(eva) => {
           const completion: ComponentProps<typeof SatCompleteScreen> = {
             result: data.result ?? result,
-            onExit,
+            onExit: () => onExit("completed"),
             recoveryExceptions: completionRecoveryExceptions,
             eva,
             answered: {

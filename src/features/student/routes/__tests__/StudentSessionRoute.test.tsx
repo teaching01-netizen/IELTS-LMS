@@ -345,6 +345,32 @@ describe("StudentSessionRoute", () => {
     expect(SatStudentSessionRouteMock).not.toHaveBeenCalled();
   });
 
+  it.each(["left", "completed"])("exits SAT (%s) without signing out the student", async (satExit) => {
+    vi.spyOn(authService, "getSession").mockResolvedValue({
+      user: { id: "student-1", email: "test@example.com", displayName: "Student", role: "student", state: "active" },
+      csrfToken: "csrf-student",
+      expiresAt: "2099-01-01T12:00:00.000Z",
+    });
+    vi.spyOn(authService, "logoutAll").mockResolvedValue();
+    vi.spyOn(authService, "logout").mockResolvedValue();
+    SatStudentSessionRouteMock.mockImplementation((props) => (
+      <button onClick={() => props.onExit(satExit === "completed" ? "completed" : undefined)}>Exit</button>
+    ));
+    useStudentSessionRouteDataMock.mockReturnValue({
+      providerKey: "sat", state: {}, isLoading: false, runtimeSnapshot: null,
+      attemptSnapshot: { id: "attempt-1", candidateId: "alice", phase: "exam", deliveryStatus: "running" },
+    });
+    renderRoute("/student/sched-1/alice");
+    fireEvent.click(await screen.findByRole("button", { name: "Exit" }));
+    expect(navigateMock).toHaveBeenCalledWith("/student/sched-1", {
+      replace: true, state: { satExit },
+    });
+    const { loadSatResumeLocator } = await import("../../../student-delivery/api/satResumeLocator");
+    expect(loadSatResumeLocator()?.attemptId).toBe(satExit === "completed" ? undefined : "attempt-1");
+    expect(authService.logoutAll).not.toHaveBeenCalled();
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
   it("keeps SAT attempt-missing on Back to Check-in after the load settles", async () => {
     vi.spyOn(authService, "getSession").mockResolvedValue(null);
     vi.spyOn(authService, "logoutAll").mockResolvedValue();
@@ -365,8 +391,11 @@ describe("StudentSessionRoute", () => {
     fireEvent.click(screen.getByRole("button", { name: /back to check-in/i }));
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith("/student/sched-1");
+      expect(navigateMock).toHaveBeenCalledWith("/student/sched-1", {
+        replace: true, state: { satExit: "left" },
+      });
     });
+    expect(authService.logoutAll).not.toHaveBeenCalled();
     expect(SatStudentSessionRouteMock).not.toHaveBeenCalled();
   });
 

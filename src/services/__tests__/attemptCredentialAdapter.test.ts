@@ -113,6 +113,22 @@ describe('attemptCredentialAdapter', () => {
       expect(parsed[0].attemptId).toBe('a2');
     });
 
+    it('removes a rejected tab token without overwriting a replacement in shared storage', () => {
+      const attempt = { id: 'a1', scheduleId: 's1' };
+      const expiresAt = '2099-01-01T00:00:00Z';
+      storeAttemptCredential({ id: 'other', scheduleId: 's1' }, { attemptToken: 'other', expiresAt });
+      storeAttemptCredential(attempt, { attemptToken: 'old', expiresAt });
+      const previousTab = getStorageRaw(sessionStorage);
+      storeAttemptCredential(attempt, { attemptToken: 'replacement', expiresAt });
+      setStorageRaw(sessionStorage, previousTab);
+
+      clearAttemptCredential(attempt, 'old');
+
+      expect(buildAttemptAuthorizationHeader(attempt)).toEqual({ Authorization: 'Bearer replacement' });
+      expect(buildAttemptAuthorizationHeader({ id: 'other', scheduleId: 's1' })).toEqual({ Authorization: 'Bearer other' });
+      expect(getStorageRaw(sessionStorage)).not.toContain('old');
+    });
+
     it('does nothing when credential does not exist', () => {
       storeAttemptCredential(
         { id: 'a1', scheduleId: 's1' },
